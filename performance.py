@@ -513,7 +513,9 @@ def read_perf_frame(path: str, sheet: "str | None" = None, col_map: "dict | None
         #     df.loc[blank_code, "project_name"] + part_txt.map(lambda v: f"_{v}" if v else ""))
     raw_df = df   # 필터 전 — 시트 아래쪽 합계 블록(공통원가 계획값)을 찾는 데 씀(_plan_overhead_from_block)
     df["use_yn"] = df["use_yn"].astype(str).str.strip()
-    df = df[df["use_yn"] == "사용"]
+    # '미사용'만 제외 — 사용여부가 빈 행도 집계(2026-11-30: 2027 시트의 세아제강 AI 교육 1건(매출 9,660·관리비 1,670천원)이
+    # 사용여부 빈칸이라 빠져 엑셀 합계(38,723,506 / 4,675,027)와 어긋났음. 엑셀 합계 블록은 이 행을 포함. 미사용 행은 값이 전부 0).
+    df = df[df["use_yn"] != "미사용"]
     df = df[df["category"].isin(["매출", "원가"])]
     # 코드도 이름도 둘 다 없는 완전 빈 행만 제외 (빈 줄/서식용 더미행 방지)
     df = df[df["project_code"] != ""]

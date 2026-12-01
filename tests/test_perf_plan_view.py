@@ -143,6 +143,25 @@ class TestReadPlanFrame:
         assert b27 == {"overhead": 5.0 * N_PAIRS, "mgmt": 8.0 * N_PAIRS, "profit": 47.0 * N_PAIRS, "labor": 10.0 * N_PAIRS}
         assert b26 == {"overhead": 6.0 * N_PAIRS, "mgmt": 7.0 * N_PAIRS, "profit": 38.0 * N_PAIRS, "labor": 9.0 * N_PAIRS}
 
+    def test_blank_use_yn_rows_are_counted_but_unused_rows_are_not(self, tmp_path):
+        """사용여부가 빈 프로젝트도 합계에 들어가야 엑셀 합계와 맞음(2027 실파일: 매출 38,723,506 vs 빈 1건이 빠진 38,713,846). '미사용'만 제외"""
+        from openpyxl import load_workbook
+        f = tmp_path / "plan.xlsx"
+        _make_plan_workbook(f)
+        use_col = {name: i for i, name in P._PERF_COL_MAP_PLAN27.items()}["use_yn"] + 1
+        wb = load_workbook(f)
+        ws = wb.active
+        ws.cell(row=13, column=use_col, value=None)      # 첫 프로젝트(매출행 13·원가행 14) — 사용여부 비움
+        ws.cell(row=14, column=use_col, value=None)
+        ws.cell(row=15, column=use_col, value="미사용")   # 둘째 프로젝트 — 미사용
+        ws.cell(row=16, column=use_col, value="미사용")
+        wb.save(f)
+        df, *_ = P.read_perf_frame(str(f), view="plan27")
+        rev = df[df["category"] == "매출"]
+        assert len(rev) == N_PAIRS - 1                       # 비어 있던 건 들어오고 미사용만 빠짐
+        assert rev["jun_check_total"].sum() == 120 * (N_PAIRS - 1)
+        assert (df["use_yn"] == "미사용").sum() == 0
+
     def test_block_is_none_when_sheet_has_no_block(self, tmp_path):
         f = tmp_path / "plan.xlsx"
         _make_plan_workbook(f, with_block=False)
