@@ -298,21 +298,10 @@ def extract_year_from_filename(filename):
 
 def extract_part_from_path(filepath):
     """
-    파트명 추출 우선순위:
-    1. FOLDER_PART_MAP: 상위 폴더명 정확 매칭
-    2. PART_KEYWORDS: 파일명 내 키워드 검색
-    3. 없으면 '-'
+    파트명 추출 — 판별 규칙은 shared.part_from_path에 한 곳으로 모았다(KPI 추출과 같은 결과를 내야 함).
+    폴더명(번호 접두 제거) → 파일명 "_" 항목 중 파트명과 정확히 같은 것(뒤에서부터) → 이름 끝에 가까운 키워드 → '-'
     """
-    parent_folder = os.path.basename(os.path.dirname(filepath))
-    if parent_folder in FOLDER_PART_MAP:
-        return FOLDER_PART_MAP[parent_folder]
-
-    name = os.path.splitext(os.path.basename(filepath))[0]
-    for keyword in PART_KEYWORDS:
-        if keyword in name:
-            return keyword
-
-    return "-"
+    return shared.part_from_path(filepath, PART_KEYWORDS, FOLDER_PART_MAP)
 
 
 # =========================

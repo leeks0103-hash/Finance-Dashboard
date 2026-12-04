@@ -102,6 +102,40 @@ def strip_stage_suffix(filename: str) -> str:
     return re.sub(r"[ _]+", " ", name).strip()
 
 
+def part_from_path(filepath, part_keywords, folder_part_map) -> str:
+    """
+    PPT 원본 경로에서 파트명을 정한다(재무·KPI 추출 스크립트 공용 — 2026-12-04).
+
+    우선순위
+      1. 상위 폴더명 — NAS 폴더는 "3. 전동화&차량개발교육파트"처럼 번호가 붙어 있어서 앞의 "N. "을 떼고 매핑표와 대조
+      2. 파일명을 "_"로 나눈 항목 중 **파트명과 정확히 같은 것**을 뒤에서부터 찾음
+         ("..._전차_착수"의 '전차', "..._착수_SW"의 'SW')
+      3. 그래도 없으면 파일명 끝에 가장 가까운 키워드 위치(이름 끝 쪽이 보통 파트·단계 표기)
+      4. 없으면 '-'
+
+    예전(2026-12-03까지)엔 폴더명을 번호 붙은 그대로 대조해 항상 실패하고, 파일명에서 키워드 목록 **순서대로**
+    "글자가 들어 있나"만 봤다. 그래서 "해외연구소 PM부문 …_전차_착수"가 'PM'으로, "AI DC 운영인력 …_SW_착수"가
+    'AI'로 잘못 정해졌다(NAS 292개 중 3개). 폴더·이름 방식이 서로 다른 파일은 0개라 폴더 우선이 안전하다.
+    """
+    folder = os.path.basename(os.path.dirname(str(filepath)))
+    # "3. 전동화…", "0. K뉴딜…" 같은 정렬용 번호 접두를 뗀다
+    folder = re.sub(r"^\s*\d+\s*[.\-)]\s*", "", folder).strip()
+    if folder in folder_part_map:
+        return folder_part_map[folder]
+
+    name = os.path.splitext(os.path.basename(str(filepath)))[0]
+    for token in reversed([t.strip() for t in name.split("_")]):
+        if token in part_keywords:
+            return token
+
+    best, best_pos = None, -1
+    for keyword in part_keywords:
+        pos = name.rfind(keyword)
+        if pos > best_pos:
+            best, best_pos = keyword, pos
+    return best if best else "-"
+
+
 def _heal_gen_py_cache() -> None:
     r"""%TEMP%\gen_py(pywin32 COM 형식정보 캐시) 안에서 만들다 끊겨 비어버린 폴더만 골라 지운다.
 
