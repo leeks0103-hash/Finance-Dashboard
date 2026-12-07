@@ -51,7 +51,9 @@
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg-header);
+  /* 다른 입력창(필터 팝오버·로그인·확인창)과 같은 --surface(라이트 흰색 / 다크 짙은 남색). 예전 --bg-header는 표 머리글용 옅은 샌드색(#F6F3F2)이라
+     흰 카드 위에서 회색 비활성(disabled) 칸처럼 보였음(2026-12-07) */
+  background: var(--surface);
   color: var(--text-primary);
   font-size: 0.9rem;
   font-weight: 700;

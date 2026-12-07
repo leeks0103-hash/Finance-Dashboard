@@ -3,8 +3,9 @@ import { useOpenToolViewModel } from '@/hooks/viewmodels/useOpenToolViewModel';
 import styles from './OpenToolSetupModal.module.css';
 
 /**
- * 파일 열기 도구 설치 안내(2026-11-06) — 파일·폴더 바로가기가 서버 PC가 아니라 지금 쓰는 PC에서 열리게 하는 작은 프로그램.
- * 브라우저는 웹페이지가 PC 프로그램을 직접 못 열게 막아서 PC마다 한 번 설치가 필요함. 열림 여부는 ui.store가 이 브라우저에만 기억
+ * 파일 열기 도구 설치 안내(2026-11-06) — 파일·폴더 바로가기가 서버 PC가 아니라 지금 쓰는 PC에서 열리게 하는 도구.
+ * 브라우저는 웹페이지가 PC의 파일·프로그램을 직접 못 열게 막아서 PC마다 한 번 설치가 필요함. 열림 여부는 ui.store가 이 브라우저에만 기억.
+ * 안내 문구에서 "작은 프로그램" 표현은 뺌(2026-12-07 요청) — 제목·단계 문구와 같은 "도구"·"설치 파일"로 통일
  */
 const OpenToolSetupModal = () => {
   const vm = useOpenToolViewModel();
@@ -18,8 +19,8 @@ const OpenToolSetupModal = () => {
       width={560}
     >
       <p className={styles.lead}>
-        파일·폴더 바로가기(↗)를 누르면 <strong>지금 쓰고 있는 내 PC</strong>에서 NAS의 원본 보고서(PPT)가 열리게 해 주는
-        작은 프로그램입니다. 브라우저는 보안상 PC 프로그램을 직접 열 수 없어서 PC마다 한 번 설치해야 합니다.
+        파일·폴더 바로가기(↗)를 누르면 <strong>지금 쓰고 있는 내 PC</strong>에서 NAS의 원본 보고서(PPT)가 열리도록 연결해 주는
+        도구입니다. 브라우저는 보안상 웹페이지에서 PC의 파일을 직접 열 수 없어서, PC마다 한 번 설치해야 합니다.
       </p>
 
       <ol className={styles.steps}>
