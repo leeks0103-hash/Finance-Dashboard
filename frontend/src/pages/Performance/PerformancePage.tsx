@@ -10,6 +10,7 @@ import { usePerformanceViewModel } from '@/hooks/viewmodels/usePerformanceViewMo
 import { useFinanceCodes } from '@/hooks/useFinanceCodes';
 import { DataTable, InfoButton, FilterSelect, HrefDownloadButton, RefreshSpinner, ErrorFallback } from '@/components/ui';
 import { FinanceDetailButton } from '@/components/features/FinanceDataModal';
+import FinMismatchButton from '@/components/features/Admin/FinMismatchButton';
 // ErrorBoundary — 재무 검색 결과 섹션 비활성으로 미사용, 복구 시 함께 해제
 // import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FadeInSection } from '@/components/FadeInSection';
@@ -178,8 +179,10 @@ const PerformanceActualPage = () => {
             ]}
             // 엑셀 — 지금 표의 필터·검색·열 필터·정렬 그대로 전체(페이지 무관), 1뎁스만. 배지는 숫자 옆 글자·칸 색·메모(2026-10-14)
             // 재무 상세(2026-10-29) — 엑셀 바로 왼쪽. 프로젝트 재무 상세 표를 모달로 바로 띄움(⚙ > 재무데이터 확인과 같은 창)
+            // 재무 불일치(2026-12-07) — 재무 상세 바로 왼쪽, 관리자에게만 보임(버튼 안에서 판단). 관리자 기능 > 데이터 탭에서만 보던 목록을 표로 한눈에
             toolbarExtra={
               <>
+                <FinMismatchButton />
                 <FinanceDetailButton />
                 <HrefDownloadButton
                   href={vm.exportHref}

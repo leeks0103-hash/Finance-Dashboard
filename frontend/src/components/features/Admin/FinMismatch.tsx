@@ -9,30 +9,45 @@ import styles from './FinMismatch.module.css';
 const won = (v: number | null) => (v == null ? '-' : `${v.toLocaleString('ko-KR')}원`);
 const signed = (v: number | null) => (v == null ? '-' : `${v > 0 ? '+' : ''}${v.toLocaleString('ko-KR')}원`);
 
-const Line = ({ label, perf, fin, diff, bad }: {
+/** 금액 표의 한 줄(라벨 + 당월 추정 + 재무 이력 + 차이) — 부모 .amounts 그리드의 칸 4개를 채움. 다른 값이면 세 금액 칸을 빨간 바탕으로 */
+const AmountRow = ({ label, perf, fin, diff, bad }: {
   label: string; perf: number | null; fin: number | null; diff: number | null; bad: boolean;
-}) => (
-  <div className={`${styles.line} ${bad ? styles.bad : ''}`}>
-    <span className={styles.lineLabel}>{label}</span>
-    <span className={styles.num} title="실적현황 당월 추정">{won(perf)}</span>
-    <span className={styles.vs}>vs</span>
-    <span className={styles.num} title="재무 이력(완료 보고)">{won(fin)}</span>
-    <span className={styles.diff}>{bad ? signed(diff) : '일치'}</span>
-  </div>
-);
+}) => {
+  const cell = `${styles.cell} ${bad ? styles.bad : ''}`;
+  return (
+    <>
+      <span className={`${styles.rowLabel} ${bad ? styles.badLabel : ''}`}>{label}</span>
+      <span className={cell} title="실적현황 당월 추정">{won(perf)}</span>
+      <span className={cell} title="재무 이력(완료 보고)">{won(fin)}</span>
+      <span className={`${cell} ${styles.diffCell}`}>{bad ? signed(diff) : '일치'}</span>
+    </>
+  );
+};
 
+/**
+ * 한 프로젝트 — 왼쪽 정보(코드·이름·팀/파트/담당·보고서 파일) | 오른쪽 금액 표(2026-12-07 "칸을 잘 나누고 가독성 업그레이드").
+ * 예전엔 한 줄에 라벨·금액·vs·금액·차이를 1fr로 가로 끝까지 늘려 값들이 서로 멀리 떨어져 읽기 어려웠음 → 금액은 내용 폭의 작은 표(머리글 한 번)로 묶고 정보와는 세로선으로 나눔
+ */
 const Item = ({ r }: { r: FinMismatchRow }) => (
   <li className={styles.item}>
-    <div className={styles.head}>
-      <span className={styles.code}><CopyText text={r.project_code} /></span>
-      <span className={styles.name} title={r.project_name}>{r.project_name}</span>
+    <div className={styles.info}>
+      <div className={styles.head}>
+        <span className={styles.code}><CopyText text={r.project_code} /></span>
+        <span className={styles.name} title={r.project_name}>{r.project_name}</span>
+      </div>
+      <div className={styles.meta}>{[r.team, r.part, r.manager].filter(Boolean).join(' · ')}</div>
+      {r.fin_filename && (
+        <div className={styles.file}><CopyText text={r.fin_filename} onOpen={openFinanceFileOrAlert} /></div>
+      )}
     </div>
-    <div className={styles.meta}>{[r.team, r.part, r.manager].filter(Boolean).join(' · ')}</div>
-    <Line label="매출" perf={r.perf_revenue} fin={r.fin_revenue} diff={r.revenue_diff} bad={r.revenue_mismatch} />
-    <Line label="직접원가" perf={r.perf_cost} fin={r.fin_cost} diff={r.cost_diff} bad={r.cost_mismatch} />
-    {r.fin_filename && (
-      <div className={styles.file}><CopyText text={r.fin_filename} onOpen={openFinanceFileOrAlert} /></div>
-    )}
+    <div className={styles.amounts}>
+      <span />
+      <span className={styles.colHead} title="실적현황 당월 추정">당월 추정</span>
+      <span className={styles.colHead} title="재무 이력(완료 보고)">재무 이력</span>
+      <span className={styles.colHead}>차이</span>
+      <AmountRow label="매출" perf={r.perf_revenue} fin={r.fin_revenue} diff={r.revenue_diff} bad={r.revenue_mismatch} />
+      <AmountRow label="직접원가" perf={r.perf_cost} fin={r.fin_cost} diff={r.cost_diff} bad={r.cost_mismatch} />
+    </div>
   </li>
 );
 

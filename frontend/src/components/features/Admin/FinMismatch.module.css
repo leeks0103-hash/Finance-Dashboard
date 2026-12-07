@@ -25,38 +25,78 @@
   max-height: 420px;
   overflow-y: auto;
 }
+/* 한 프로젝트 카드 — 왼쪽 정보(.info) | 세로선 | 오른쪽 금액 표(.amounts). 좁으면 위아래로 쌓임(2026-12-07 가독성 개선) */
 .item {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 0;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.code { flex-shrink: 0; font-size: 0.76rem; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.name { font-size: 0.76rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.meta { font-size: 0.7rem; color: var(--text-muted); }
+.info {
+  flex: 1 1 300px;
+  max-width: 560px;   /* 안 늘려서 금액 표와 멀리 떨어지지 않게(관리자 창처럼 넓은 곳에서도 왼쪽부터 붙음) */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 20px;
+}
+.head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.code { flex-shrink: 0; font-size: 0.8rem; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
+.name { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { font-size: 0.72rem; color: var(--text-muted); }
 
-.line {
+/* 금액 표 — 칸 폭은 내용에 맞춤(auto)이라 늘어나지 않고, 두 줄(매출·직접원가)이 같은 칸에 정렬됨 */
+.amounts {
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 52px 1fr auto 1fr auto;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 0.74rem;
-  color: var(--text-muted);
+  /* 칸마다 최소 폭을 둬서 카드가 달라도 세로선·칸 위치가 같게(차이 칸이 "일치"일 때와 "-20,000,000원"일 때 폭이 달라 카드마다 어긋났음). 더 긴 금액이면 그 칸만 자람 */
+  grid-template-columns: 64px minmax(118px, auto) minmax(118px, auto) minmax(112px, auto);
+  align-items: center;
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+  font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
 }
-.lineLabel { color: var(--text-sub); }
-.num { text-align: right; }
-.vs { font-size: 0.66rem; }
-.diff { min-width: 110px; text-align: right; }
-/* 다른 값 — 프로젝트 상세 빨간 칸과 같은 강조 */
-.bad { color: var(--danger); font-weight: 700; }
-.bad .lineLabel { color: var(--danger); }
+/* 금액 표는 머리글·라벨·금액 모두 가운데 정렬(2026-12-07 "TH TD 중앙정렬해줘, 오른쪽 정렬되어 있네") — 표 모달(DataTable)의 기본 정렬과 같게 */
+.colHead {
+  padding: 0 10px 4px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.rowLabel {
+  padding: 5px 10px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+.cell {
+  padding: 5px 10px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.diffCell { color: var(--text-muted); }
+/* 다른 값 — 프로젝트 상세 빨간 칸과 같은 강조(글자 + 옅은 빨간 바탕) */
+.bad { color: var(--danger); font-weight: 700; background: var(--danger-bg); }
+.badLabel { color: var(--danger); }
 
-.file { font-size: 0.7rem; color: var(--text-sub); min-width: 0; overflow: hidden; }
+.file { font-size: 0.72rem; color: var(--text-sub); min-width: 0; overflow: hidden; }
+
+/* 좁은 화면 — 정보 위, 금액 표 아래로 쌓고 세로선은 가로선으로 */
+@media (max-width: 760px) {
+  .info { padding-right: 0; max-width: none; flex-basis: 100%; }
+  .amounts { padding-left: 0; border-left: none; border-top: 1px solid var(--border); padding-top: 8px; width: 100%; }
+}
 
 /* 제목 옆 ⤢ — 차트 카드 확대 버튼과 같은 모양 */
 .title { display: inline-flex; align-items: center; gap: 4px; }
