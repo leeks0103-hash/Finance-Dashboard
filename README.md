@@ -1,7 +1,37 @@
+<p align="center">
+  <img src="docs/images/banner.png" alt="경영현황 통합 대시보드" width="100%">
+</p>
+
 # 경영현황 통합 대시보드 — 사용 가이드
 
 경영실적·재무 이력·KPI 대시보드 운영 가이드. "이럴 땐 이렇게" 순서로 정리함.
 DB 없이 PC 한 대에서 Flask(백엔드) + Vite(화면)로 돌림 — 이 PC가 꺼지면 대시보드도 꺼짐.
+
+---
+
+## 시스템 한눈에 보기
+
+### 사용 기술
+
+<p align="center">
+  <img src="docs/images/tech-stack.png" alt="사용 기술: React · TypeScript · Vite · TanStack · Chart.js · Zustand / Python · Flask · pandas · openpyxl · waitress / pytest · Vitest / Git · GitHub · Claude Code" width="100%">
+</p>
+
+### 아키텍처
+
+NAS 보고서 PPT(재무·KPI)와 월별 실적 Excel이 각자의 경로로 `data/`의 Excel이 되고, Flask가 읽어 집계·검증한 뒤 React 화면이 보여줌.
+
+<p align="center">
+  <img src="docs/images/architecture.png" alt="시스템 아키텍처: 원본(NAS PPT·월별 Excel) → 수집·정리(Python 추출·자동 반영) → 로컬 Excel → Flask 백엔드 → React 화면" width="100%">
+</p>
+
+### 디자인 패턴
+
+<p align="center">
+  <img src="docs/images/design-patterns.png" alt="디자인 패턴: Singleton·Observer·Factory·Decorator·MVVM 과 코드 위치" width="100%">
+</p>
+
+> 그림은 `docs/images/`에 PNG(README용)와 SVG(수정용 원본)로 있음. 구조가 바뀌면 SVG를 고쳐 PNG로 다시 뽑을 것.
 
 ---
 

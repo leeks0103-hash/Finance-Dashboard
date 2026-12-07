@@ -5,6 +5,23 @@
 
 ---
 
+## [2026-12-07] 2027 계획 보기 다시 숨김(주석) · 덤벨/장미 토글은 이미 관리자(본인)만 · 푸시
+
+- **요청**: ① 2027(사업계획) 보기 주석 처리 ② 원가분석 덤벨·장미 그래프는 나만 보이게 ③ 깃 푸시(책임님이 pull 받아야 함).
+- **① 2027 숨김**(11-02에 숨겼다가 11-26에 켠 것을 다시 숨김, 프론트만 — 각 주석에 복구 방법): `PerformanceFilterBar` "보기" 칩·`usePerfViews`·원래 effect 주석 / `PerformancePage`가 항상 `PerformanceActualPage` / 관리자 > 실적현황 파일의 2027 시트 상태 블록(`PlanResult`) 주석(`void PlanResult`로 noUnusedLocals 회피). 칩이 없어 사용자가 스스로 못 돌아오므로 **저장돼 있던 보기가 `plan27`이면 실적으로 되돌리는 임시 effect**를 필터바에 둠.
+  - **그대로 둔 것**: 백엔드(`?view=plan27`·`/api/performance/views`·자동 반영·`perf_update_status.json`의 `plan27` 키)와 `PerformancePlanPage`·VM·차트 섹션·테스트. 화면 입구만 막았을 뿐 **로그인한 사용자가 API 주소를 직접 부르면 계획 데이터는 응답함**.
+- **② 덤벨·장미**: 코드를 보니 이미 `CostChartSwitch`(막대/덤벨)·`PartAchievementChart`(막대/장미) 둘 다 토글이 `adminAuthed`일 때만 보이고, 일반 사용자는 저장값과 상관없이 항상 막대(덤벨 쪽은 저장값이 이상해도 막대로 돌아감). 관리자 계정은 본인 1명뿐이라 **추가 변경 없음**. 책임님이 관리자로 로그인하면 보임 — 책임님도 못 보게 하려면 관리자 계정 구성 확인 필요.
+- **확인**: `tsc -b` 통과, vitest 347개 통과. ⚠️ 실제 화면은 못 봄(보기 칩이 사라졌는지, 저장돼 있던 plan27이 실적으로 돌아오는지). 프론트만 바뀌어 새로고침이면 반영(Flask 재시작 불필요).
+
+## [2026-12-04 오후] README에 배너·기술 스택·아키텍처·디자인 패턴 그림 추가
+
+- **요청**: README에 아키텍처·디자인 패턴·사용 언어/프레임워크 이미지를 흔히 쓰는 방식으로, 대시보드를 상징하는 이미지 하나(수치 없이). 처음엔 Mermaid·배지로 가려다 "그냥 이미지가 필요하다"는 요청으로 **PNG 이미지**로 정함.
+- **파일(`docs/images/`)**: `banner`(상징 이미지 — 흩어진 PPT·Excel이 대시보드 화면으로 모이는 도형 그림, 숫자·실제 값 없음) · `tech-stack`(공식 로고: React·TypeScript·Vite·TanStack·Chart.js·Python·Flask·pandas·pytest·Vitest·Git·GitHub·Claude. 로고가 없는 Zustand·openpyxl·waitress·H-chat은 글자 아이콘) · `architecture`(원본→수집·정리→로컬 Excel→Flask→React, 원칙·접속자) · `design-patterns`(Singleton·Observer·Factory·Decorator·MVVM 각각 그림 + 코드 위치). 각각 `.png`(README용, 2배 해상도)와 `.svg`(수정용 원본).
+- **패턴·구조는 코드로 확인한 것만**: Blueprint 7개(`app.py register_blueprint` 7줄) · Factory = `hooks/createDataHook.ts`(캐시 5분·gc 10분·이전 값 유지·재시도 2회) · Observer = Zustand `subscribe`(`store/theme.store.ts`) · Decorator = `auth.admin_required` · MVVM = `hooks/viewmodels/` · Singleton = `finance.py`·`kpi.py` 모듈 캐시 + `threading.Lock`.
+- **색**: 현대 9색(Hyundai Blue·Active Blue·Sky Blue·Sand·Gold·Active Red)만. 기술 로고만 각 공식 색.
+- **만드는 법**: 로고는 simple-icons(CC0)에서 받아 SVG 경로를 그림에 직접 넣고, SVG를 Edge 헤드리스로 PNG 렌더. 생성 스크립트는 저장소에 넣지 않음(임시 작업 폴더) — 그림을 고치려면 SVG를 직접 편집하고 `msedge --headless=new --force-device-scale-factor=2 --window-size=<가로>,<세로> --screenshot=<png> <svg>`로 다시 뽑음.
+- **미확인**: GitHub에서 README가 실제로 어떻게 보이는지(상대 경로 이미지)는 푸시 전이라 못 봄. 인터넷이 막힌 사내에서 이 저장소를 보면 이미지는 저장소 파일이라 정상이지만 로고를 새로 받을 땐 외부 접속 필요.
+
 ## [2026-12-04] 추출 파트명 오판정 — 'PM부문' 이름 때문에 파트가 PM으로 들어가던 것
 
 - **제보**: `E125600126110001` — `(HMC RnD) 26년_해외연구소 PM부문 실무역량 강화 교육_전차_착수.pptx`의 파트가 '전차'가 아니라 'PM'.

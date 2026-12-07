@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
+  <title id="t">경영현황 통합 대시보드</title>
+  <desc id="d">흩어진 PPT·Excel 보고서가 하나의 대시보드 화면으로 모이는 모습을 도형으로 표현한 배너 이미지</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#002C5F"/>
+      <stop offset="1" stop-color="#001D3F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#00AAD2" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#00AAD2" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#AACAE6" fill-opacity="0.12"/>
+    </pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
+    <clipPath id="win"><rect x="500" y="48" width="740" height="324" rx="16"/></clipPath>
+  </defs>
+
+  <!-- 배경 -->
+  <rect width="1280" height="420" fill="url(#bg)"/>
+  <rect width="1280" height="420" fill="url(#dots)"/>
+  <circle cx="880" cy="210" r="330" fill="url(#glow)"/>
+
+  <!-- 왼쪽 문구 -->
+  <g font-family="'Pretendard','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+    <text x="64" y="122" font-size="13" font-weight="700" letter-spacing="3" fill="#00AAD2">FINANCE · KPI · PERFORMANCE</text>
+    <text x="64" y="188" font-size="46" font-weight="800" fill="#FFFFFF">경영현황</text>
+    <text x="64" y="244" font-size="46" font-weight="800" fill="#FFFFFF">통합 대시보드</text>
+    <text x="64" y="288" font-size="19" fill="#E4DCD3">흩어진 보고서를 하나의 화면으로</text>
+  </g>
+
+  <!-- 흩어진 원본 파일 → 대시보드로 모이는 흐름 -->
+  <g fill="none" stroke="#00AAD2" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 7">
+    <path d="M446 121 C 476 121, 470 210, 500 210">
+      <animate attributeName="stroke-dashoffset" from="26" to="0" dur="1.4s" repeatCount="indefinite"/>
+    </path>
+    <path d="M446 207 C 470 207, 476 210, 500 210">
+      <animate attributeName="stroke-dashoffset" from="26" to="0" dur="1.4s" repeatCount="indefinite"/>
+    </path>
+    <path d="M446 293 C 476 293, 470 210, 500 210">
+      <animate attributeName="stroke-dashoffset" from="26" to="0" dur="1.4s" repeatCount="indefinite"/>
+    </path>
+  </g>
+  <circle cx="500" cy="210" r="6" fill="#00AAD2"/>
+
+  <g font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="800" text-anchor="middle">
+    <!-- PPT -->
+    <g transform="translate(396,92)">
+      <path d="M0 6a6 6 0 0 1 6-6h24l14 14v38a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="#E4DCD3"/>
+      <path d="M30 0l14 14H34a4 4 0 0 1-4-4z" fill="#A36B4F"/>
+      <rect x="9" y="30" width="26" height="16" rx="3" fill="#A36B4F"/>
+      <text x="22" y="42" fill="#FFFFFF">PPT</text>
+    </g>
+    <g transform="translate(396,178)">
+      <path d="M0 6a6 6 0 0 1 6-6h24l14 14v38a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="#E4DCD3"/>
+      <path d="M30 0l14 14H34a4 4 0 0 1-4-4z" fill="#A36B4F"/>
+      <rect x="9" y="30" width="26" height="16" rx="3" fill="#A36B4F"/>
+      <text x="22" y="42" fill="#FFFFFF">PPT</text>
+    </g>
+    <!-- Excel -->
+    <g transform="translate(396,264)">
+      <path d="M0 6a6 6 0 0 1 6-6h24l14 14v38a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="#AACAE6"/>
+      <path d="M30 0l14 14H34a4 4 0 0 1-4-4z" fill="#002C5F"/>
+      <rect x="9" y="30" width="26" height="16" rx="3" fill="#002C5F"/>
+      <text x="22" y="42" fill="#FFFFFF">XLS</text>
+    </g>
+  </g>
+
+  <!-- 대시보드 창 -->
+  <g filter="url(#shadow)">
+    <rect x="500" y="48" width="740" height="324" rx="16" fill="#F6F3F2"/>
+  </g>
+  <g clip-path="url(#win)">
+    <!-- 상단 바 -->
+    <rect x="500" y="48" width="740" height="40" fill="#FFFFFF"/>
+    <rect x="500" y="88" width="740" height="1" fill="#E4DCD3"/>
+    <circle cx="522" cy="68" r="5" fill="#E63312"/>
+    <circle cx="540" cy="68" r="5" fill="#A36B4F"/>
+    <circle cx="558" cy="68" r="5" fill="#AACAE6"/>
+    <rect x="600" y="60" width="74" height="16" rx="8" fill="#00AAD2"/>
+    <rect x="684" y="60" width="64" height="16" rx="8" fill="#E4DCD3"/>
+    <rect x="758" y="60" width="64" height="16" rx="8" fill="#E4DCD3"/>
+    <rect x="1128" y="60" width="92" height="16" rx="8" fill="#002C5F"/>
+  </g>
+
+  <!-- KPI 카드 4개 -->
+  <g>
+    <g transform="translate(520,106)">
+      <rect width="163" height="70" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+      <rect width="163" height="4" rx="2" fill="#002C5F"/>
+      <rect x="14" y="16" width="56" height="6" rx="3" fill="#E4DCD3"/>
+      <rect x="14" y="32" width="96" height="16" rx="4" fill="#002C5F"/>
+      <rect x="14" y="56" width="52" height="5" rx="2.5" fill="#AACAE6"/>
+      <rect x="118" y="14" width="32" height="14" rx="7" fill="#00AAD2" fill-opacity="0.25"/>
+    </g>
+    <g transform="translate(699,106)">
+      <rect width="163" height="70" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+      <rect width="163" height="4" rx="2" fill="#A36B4F"/>
+      <rect x="14" y="16" width="56" height="6" rx="3" fill="#E4DCD3"/>
+      <rect x="14" y="32" width="84" height="16" rx="4" fill="#A36B4F"/>
+      <rect x="14" y="56" width="52" height="5" rx="2.5" fill="#AACAE6"/>
+      <rect x="118" y="14" width="32" height="14" rx="7" fill="#E63312" fill-opacity="0.2"/>
+    </g>
+    <g transform="translate(878,106)">
+      <rect width="163" height="70" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+      <rect width="163" height="4" rx="2" fill="#00AAD2"/>
+      <rect x="14" y="16" width="56" height="6" rx="3" fill="#E4DCD3"/>
+      <rect x="14" y="32" width="104" height="16" rx="4" fill="#002C5F"/>
+      <rect x="14" y="56" width="52" height="5" rx="2.5" fill="#AACAE6"/>
+      <rect x="118" y="14" width="32" height="14" rx="7" fill="#00AAD2" fill-opacity="0.25"/>
+    </g>
+    <g transform="translate(1057,106)">
+      <rect width="163" height="70" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+      <rect width="163" height="4" rx="2" fill="#002C5F"/>
+      <rect x="14" y="16" width="56" height="6" rx="3" fill="#E4DCD3"/>
+      <rect x="14" y="32" width="88" height="16" rx="4" fill="#002C5F"/>
+      <rect x="14" y="56" width="52" height="5" rx="2.5" fill="#AACAE6"/>
+      <rect x="118" y="14" width="32" height="14" rx="7" fill="#00AAD2" fill-opacity="0.25"/>
+    </g>
+  </g>
+
+  <!-- 월별 막대 차트 패널 -->
+  <g>
+    <rect x="520" y="192" width="340" height="160" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+    <rect x="536" y="206" width="104" height="6" rx="3" fill="#E4DCD3"/>
+    <line x1="536" y1="336" x2="844" y2="336" stroke="#E4DCD3"/>
+    <g fill="#002C5F">
+      <rect x="540" y="302" width="13" height="34" rx="3"/>
+      <rect x="578" y="290" width="13" height="46" rx="3"/>
+      <rect x="616" y="296" width="13" height="40" rx="3"/>
+      <rect x="654" y="278" width="13" height="58" rx="3"/>
+      <rect x="692" y="284" width="13" height="52" rx="3"/>
+      <rect x="730" y="266" width="13" height="70" rx="3"/>
+      <rect x="768" y="272" width="13" height="64" rx="3"/>
+      <rect x="806" y="252" width="13" height="84" rx="3"/>
+    </g>
+    <g fill="#A36B4F">
+      <rect x="555" y="314" width="13" height="22" rx="3"/>
+      <rect x="593" y="308" width="13" height="28" rx="3"/>
+      <rect x="631" y="310" width="13" height="26" rx="3"/>
+      <rect x="669" y="300" width="13" height="36" rx="3"/>
+      <rect x="707" y="306" width="13" height="30" rx="3"/>
+      <rect x="745" y="296" width="13" height="40" rx="3"/>
+      <rect x="783" y="298" width="13" height="38" rx="3"/>
+      <rect x="821" y="290" width="13" height="46" rx="3"/>
+    </g>
+    <polyline points="554,290 592,278 630,284 668,262 706,270 744,248 782,256 820,234"
+              fill="none" stroke="#00AAD2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#00AAD2">
+      <circle cx="554" cy="290" r="3.5"/><circle cx="592" cy="278" r="3.5"/><circle cx="630" cy="284" r="3.5"/>
+      <circle cx="668" cy="262" r="3.5"/><circle cx="706" cy="270" r="3.5"/><circle cx="744" cy="248" r="3.5"/>
+      <circle cx="782" cy="256" r="3.5"/><circle cx="820" cy="234" r="3.5"/>
+    </g>
+  </g>
+
+  <!-- 원가분석 덤벨 패널 -->
+  <g>
+    <rect x="876" y="192" width="210" height="160" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+    <rect x="892" y="206" width="88" height="6" rx="3" fill="#E4DCD3"/>
+    <g stroke="#E4DCD3"><line x1="940" y1="224" x2="940" y2="336"/><line x1="990" y1="224" x2="990" y2="336"/><line x1="1040" y1="224" x2="1040" y2="336"/></g>
+    <g>
+      <rect x="896" y="228" width="30" height="10" rx="5" fill="#A36B4F"/>
+      <line x1="926" y1="233" x2="1018" y2="233" stroke="#00AAD2" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="1020" cy="233" r="6.5" fill="#002C5F"/>
+      <rect x="926" y="258" width="30" height="10" rx="5" fill="#A36B4F"/>
+      <line x1="956" y1="263" x2="1044" y2="263" stroke="#00AAD2" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="1046" cy="263" r="6.5" fill="#002C5F"/>
+      <rect x="908" y="288" width="30" height="10" rx="5" fill="#A36B4F"/>
+      <line x1="938" y1="293" x2="1000" y2="293" stroke="#00AAD2" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="1002" cy="293" r="6.5" fill="#002C5F"/>
+      <rect x="944" y="318" width="30" height="10" rx="5" fill="#A36B4F"/>
+      <line x1="974" y1="323" x2="1062" y2="323" stroke="#E63312" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="1064" cy="323" r="6.5" fill="#002C5F"/>
+    </g>
+  </g>
+
+  <!-- 원가 구성 도넛 패널 -->
+  <g>
+    <rect x="1102" y="192" width="118" height="160" rx="10" fill="#FFFFFF" stroke="#E4DCD3"/>
+    <rect x="1116" y="206" width="64" height="6" rx="3" fill="#E4DCD3"/>
+    <g transform="translate(1161,282) rotate(-90)" fill="none" stroke-width="16">
+      <circle r="34" stroke="#002C5F" stroke-dasharray="128.2 85.4"/>
+      <circle r="34" stroke="#00AAD2" stroke-dasharray="42.7 170.9" stroke-dashoffset="-128.2"/>
+      <circle r="34" stroke="#A36B4F" stroke-dasharray="25.6 188" stroke-dashoffset="-170.9"/>
+      <circle r="34" stroke="#E63312" stroke-dasharray="17.1 196.5" stroke-dashoffset="-196.5"/>
+    </g>
+  </g>
+</svg>
