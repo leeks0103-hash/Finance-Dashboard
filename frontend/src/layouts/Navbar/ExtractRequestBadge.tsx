@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import CopyText from '@/components/ui/CopyText/CopyText';
 import { usePresence } from '@/components/ui/useAnimatedClose';
 import { useDismissExtractRequest, useExtractRequests } from '@/hooks/useExtractRequests';
+import AlertMark from './AlertMark';
 import styles from './Navbar.module.css';
 
 interface Props {
@@ -37,7 +38,7 @@ const ExtractRequestBadge = ({ onExtract }: Props) => {
         onClick={() => setOpen(v => !v)}
         aria-label={`업데이트 요청 ${items.length}건`} aria-expanded={open}
         title={`PPT 업데이트(다시 추출) 요청 ${items.length}건`}>
-        !
+        <AlertMark />
       </Button>
       {drop.mounted && (
         <div className={`${styles.healthDropdown} ${drop.closing ? 'closingDrop' : ''}`}>

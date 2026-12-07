@@ -28,6 +28,7 @@ import { useOpenToolViewModel } from '@/hooks/viewmodels/useOpenToolViewModel';
 import { useAccountMenuViewModel } from '@/hooks/viewmodels/useAccountMenuViewModel';
 import { pathToTab } from '@/utils/routing';
 import { useLoginRequired } from '@/hooks/useLoginRequired';
+import AlertMark from './AlertMark';
 import styles from './Navbar.module.css';
 
 /** 테마 아이콘 — 이모지(🌙☀) 대신 SVG. 글자색(currentColor)을 따름.
@@ -200,7 +201,7 @@ const Navbar = () => {
                 aria-expanded={healthOpen}
                 title={`KPI/재무 데이터 이상 ${healthTotal}건 (코드 충돌 ${healthConflicts.length} / KPI↔재무 코드 불일치 ${healthRows.length} / 완료보고 이상 ${finishedAnomalies.length}${readFailures.length ? ` / 코드충돌 시트 읽기 실패 ${readFailures.length}` : ''})`}
               >
-                !
+                <AlertMark />
               </Button>
 
               {healthDrop.mounted && healthTotal > 0 && (
