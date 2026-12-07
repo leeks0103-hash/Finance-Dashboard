@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { usePerformanceOptions } from '@/hooks/usePerformanceData';
-import { usePerfViews } from '@/hooks/usePerfViews';
+// import { usePerfViews } from '@/hooks/usePerfViews'; // 2027 계획 보기 숨김(2026-12-07)
 import { stripPartPrefix } from '@/utils';
 import { sortParts, sortTeams } from '@/utils/partOrder';
 import { usePerfStore } from '@/store/perf.store';
@@ -26,13 +26,17 @@ const PerformanceFilterBar = () => {
   const initializeDefaults = usePerfStore(s => s.initializeDefaults);
   const perfView           = usePerfStore(s => s.perfView);
   const setPerfView        = usePerfStore(s => s.setPerfView);
-  // 2027 계획 보기 다시 켬(2026-11-23). 계획 시트가 있는 파일일 때만 전환 칩을 보임(2026-10-29).
-  // 저장된 보기가 계획인데 서버에서 사라졌으면 실적으로 되돌림
-  const { data: views }    = usePerfViews();
-  const planAvailable = !!views?.plan27.available;
+  // 2027 계획 보기 숨김(2026-12-07). 칩이 없어 사용자가 스스로 못 돌아오므로, 저장돼 있던 보기가 계획이면 실적으로 되돌림.
+  // 복구하려면 이 effect를 지우고 아래 주석(예전 코드)을 되살릴 것
   useEffect(() => {
-    if (views && !views.plan27.available && perfView === 'plan27') setPerfView('actual');
-  }, [views, perfView, setPerfView]);
+    if (perfView === 'plan27') setPerfView('actual');
+  }, [perfView, setPerfView]);
+  // // 계획 시트가 있는 파일일 때만 전환 칩을 보임(2026-10-29). 저장된 보기가 계획인데 서버에서 사라졌으면 실적으로 되돌림
+  // const { data: views }    = usePerfViews();
+  // const planAvailable = !!views?.plan27.available;
+  // useEffect(() => {
+  //   if (views && !views.plan27.available && perfView === 'plan27') setPerfView('actual');
+  // }, [views, perfView, setPerfView]);
 
   const parts = sortParts((options?.parts ?? []).map(stripPartPrefix));
   // 고정 순서(기획 → 전동화/모빌리티 → SW). 아래 effect deps라 옵션이 바뀔 때만 새 배열
@@ -79,7 +83,8 @@ const PerformanceFilterBar = () => {
 
   return (
     <div className={styles.panel}>
-      {/* 보기 전환(2026 실적 / 2027 계획) — 팀·파트 필터는 그대로 두고 화면만 바뀜. 계획 시트가 없는 파일이면 안 보임. 칩 이름 = 실제 시트명 */}
+      {/* 보기 전환(2026 실적 / 2027 계획) 칩 숨김(2026-12-07) — 복구하려면 아래 주석 해제(위 usePerfViews·planAvailable도 같이)
+      보기 전환 — 팀·파트 필터는 그대로 두고 화면만 바뀜. 계획 시트가 없는 파일이면 안 보임. 칩 이름 = 실제 시트명
       {planAvailable && (
         <div className={`${styles.field} ${styles.chipsOnly}`}>
           <span className={styles.label}>보기</span>
@@ -91,6 +96,7 @@ const PerformanceFilterBar = () => {
           </div>
         </div>
       )}
+      */}
       {/* 라벨은 트랙 밖, 트랙 안엔 칩만 — 라벨이 칩과 섞여 구분이 안 됐음(2026-10-01) */}
       <div className={`${styles.field} ${styles.chipsOnly}`}>
         <span className={styles.label}>팀</span>
