@@ -119,7 +119,7 @@ return <KpiCard value={vm.revenue} />;
      실패한 파일은 안 바뀌면 다시 시도 안 함(관리자 창 "다시 시도"). 검증 기준을 느슨하게 바꾸지 말 것
 - **2027 사업계획 시트 = 계획 뷰(`?view=plan27`, 2026-10-29)** — 27년 파일의 `2027년 (사업계획)` 시트. 실적 뷰(위)와 **같은 파일·같은 자동 반영 절차**(`perf_autoupdate.prepare(view=)`),
   상태는 `perf_update_status.json`의 `plan27` 키(실적 상태는 최상위 그대로, `write_status`가 뷰별로 병합 — 서로 안 지움).
-  - **화면 입구 숨김(2026-12-07)**: 필터바 "보기" 칩·`PerformancePage` 분기·관리자 2027 시트 상태 블록을 주석 처리(복구 방법은 각 주석). 백엔드·계획 화면 코드는 그대로라 API(`?view=plan27`)는 직접 부르면 응답함
+  - **화면 입구 숨김(2026-12-07, 원가분석 덤벨·진행 현황 장미 토글도 같은 날 주석 처리 — 모두 막대만)**: 필터바 "보기" 칩·`PerformancePage` 분기·관리자 2027 시트 상태 블록을 주석 처리(복구 방법은 각 주석). 백엔드·계획 화면 코드는 그대로라 API(`?view=plan27`)는 직접 부르면 응답함
   - **시트 이름**: 연도 + '계획'이 든 시트(`performance.is_plan_sheet`, N월 실적 시트 제외). `(사업계획 참조)`·`기타. 사업계획 재정리(…)` 같은 보조 시트는 안 걸림. 실적 쪽 `_resolve_perf_sheet`는 그대로(계획 시트를 실적으로 뽑지 않음)
   - **기준월·실적·누계가 없음**: 월별 값(AT~BE)은 **계획 분배**. `jun_actual`·`acc_*`는 0, 달성률·진도율·인사이트·산출 근거(breakdown)·재무 대조·인당 차트는 이 뷰에서 미지원(`/insights`는 400)
   - **열 맵** `_PERF_COL_MAP_PLAN27`(실적과 **같은 내부 필드 이름 재사용 — 의미가 다름**): `plan_initial` ← Z "2026 연간 추정"(= 비교 기준, **최초계획 아님**) / `jun_check_total` ← AS "2027 사업계획 합계"(= 27 계획) / `chk_m01..12` ← AT~BE
@@ -174,7 +174,7 @@ return <KpiCard value={vm.revenue} />;
 ### 공통
 - 코드(.py) 바꾸면 **Flask 재시작** 필요(`python dashboard_manager.py --start`). `/api/*/reload`는 엑셀만 다시 읽음
 - `data/`의 xlsx·json(학습 맵·상태·공개 범위·업데이트 메모)은 git 제외. 비밀번호·`.env`는 절대 커밋 금지
-- 로그인: `utils/authMode.ts LOGIN_REQUIRED` + `app.py before_request`(지금 켜져 있음 — 끌 땐 둘 다). 계정 `.env ADMIN_ACCOUNTS`(관리자: 본인 1명만, 손대지 말 것)·`USER_ACCOUNTS`(`scripts/fill_user_accounts.py`로 채움)
+- 로그인: `utils/authMode.ts LOGIN_REQUIRED` + `app.py before_request`(지금 켜져 있음 — 끌 땐 둘 다). 계정 `.env ADMIN_ACCOUNTS`(관리자: 본인·책임님 2명, 손대지 말 것)·`USER_ACCOUNTS`(`scripts/fill_user_accounts.py`로 채움)
 
 ## 파일 구조
 ```
