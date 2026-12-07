@@ -10,6 +10,8 @@ import styles from './PerformancePage.module.css';
 
 // 카드 순서 저장 키 — 실적 보기와 카드 id가 같아서 따로 저장(안 나누면 서로 순서를 덮어씀)
 const PLAN_KPI_ORDER_KEY = 'performance-kpi-order-plan27-v1';
+// 둘째 줄(27 추정 / 27 계획) 카드 순서 저장 키
+const PLAN_KPI_ORDER_KEY_27 = 'performance-kpi-order-plan27-est27-v1';
 
 const INFO_PLAN_TABLE =
   '2027년 사업계획 시트의 프로젝트당 한 줄(매출행 + 원가행). "26 추정"은 시트의 2026년 연간 추정, "27 계획"은 2027년 사업계획 합계, ' +
@@ -35,13 +37,21 @@ const PerformancePlanPage = () => {
             {vm.yearLabel ? `${vm.yearLabel} ` : ''}사업계획 시트 기준: 27 사업계획을 이 시트의 "2026년 연간 추정" 열과 비교합니다.
             월별 값은 계획 분배이며 실적·달성률은 없습니다.
             이 "26 추정"은 시트에 입력된 값이라 2026 실적 보기의 추정과 다를 수 있습니다.
+            둘째 줄 "27 추정"은 2027 추정 데이터가 들어오기 전이라 '-'로 표시됩니다.
           </p>
           <Button unstyled className={styles.planNoteClose} onClick={dismissNote} aria-label="안내 닫기" title="닫기 (이 브라우저에선 다시 안 보입니다)">×</Button>
         </div>
       )}
 
+      {/* 카드 2줄(2026-12-07 요청) — 첫째 줄: 26 추정 / 27 계획, 둘째 줄: 27 추정 / 27 계획(27 추정은 아직 데이터 없음 → '-').
+          줄마다 따로 드래그·순서 저장(같은 카드 id라 키를 나눔) */}
       <FadeInSection delay={0} tourId="perf-kpi" refreshing={vm.isSummaryFetching}>
-        <PerformanceKpiSection cards={vm.kpiCards} orderKey={PLAN_KPI_ORDER_KEY} />
+        <div className={styles.kpiRows}>
+          <PerformanceKpiSection cards={vm.kpiCards} orderKey={PLAN_KPI_ORDER_KEY} />
+          {vm.kpiCards27.length > 0 && (
+            <PerformanceKpiSection cards={vm.kpiCards27} orderKey={PLAN_KPI_ORDER_KEY_27} />
+          )}
+        </div>
       </FadeInSection>
 
       <FadeInSection delay={100} tourId="perf-charts" refreshing={vm.isSummaryFetching}>

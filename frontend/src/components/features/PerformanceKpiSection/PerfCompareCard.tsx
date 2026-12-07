@@ -32,8 +32,8 @@ const PerfCompareCard = ({ card }: { card: PerfCompareCardData }) => {
   // const planH = `${Math.round((planAbs / hi) * 100)}%`;
   // const estH  = `${Math.round((estAbs  / hi) * 100)}%`;
 
-  // 제목 끝의 "(계획/추정)"(2027 계획 보기는 "(26 추정/27 계획)")을 떼어 둘째 줄에 따로 그림 — 없는 제목은 그대로 한 덩어리
-  const m = card.label.match(/^(.*?)\s*(\((?:계획\/추정|26 추정\/27 계획)\))$/);
+  // 제목 끝의 "(계획/추정)"(2027 계획 보기는 "(26 추정/27 계획)"·둘째 줄 "(27 추정/27 계획)")을 떼어 따로 그림 — 없는 제목은 그대로 한 덩어리
+  const m = card.label.match(/^(.*?)\s*(\((?:계획\/추정|26 추정\/27 계획|27 추정\/27 계획)\))$/);
   const labelMain   = m ? m[1] : card.label;
   const labelSuffix = m ? m[2] : '';
 

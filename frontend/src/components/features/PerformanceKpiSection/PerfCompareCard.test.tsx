@@ -44,6 +44,28 @@ describe('PerfCompareCard 스파크라인(2026-10-27 삭제 요청 — 코드·C
   });
 });
 
+describe('PerfCompareCard 2027 계획 보기 둘째 줄 "(27 추정/27 계획)" (2026-12-07)', () => {
+  const card27: PerfCompareCardData = {
+    ...base, id: 'revenue', label: '매출 (27 추정/27 계획)',
+    planStr: '-', planNum: 0, estStr: '387.2억원', estNum: 387.2, diffStr: '', diffUp: true,
+    estTitle: '27 계획 38,720,000,000원',
+  };
+
+  it('"(27 추정/27 계획)"도 제목과 떼어 같은 줄 접미사로 그린다', () => {
+    const { container } = render(<PerfCompareCard card={card27} />);
+    expect(container.querySelector(`.${styles.labelMain}`)?.textContent?.trim()).toBe('매출');
+    expect(container.querySelector(`.${styles.labelSuffix}`)?.textContent).toBe('(27 추정/27 계획)');
+  });
+
+  it('27 추정이 없으면 왼쪽 칸은 "-", 27 계획은 오른쪽에, 차이 알약은 없다', () => {
+    const { container } = render(<PerfCompareCard card={card27} />);
+    expect(container.querySelector(`.${styles.plan}`)?.textContent).toBe('-');
+    // 숫자는 처음 렌더에서 0부터 올라가는 카운트업이라 최종값 대신 툴팁(정확한 값)으로 확인
+    expect(container.querySelector(`.${styles.est}`)?.getAttribute('title')).toBe('27 계획 38,720,000,000원');
+    expect(container.querySelector(`.${styles.diff}`)).toBeNull();
+  });
+});
+
 describe('PerfCompareCard 제목·보조 줄 배치', () => {
   it('"(계획/추정)"은 제목 앞부분 옆(같은 .titleLine)에 그린다 — 둘째 줄이 아님(2026-11-05)', () => {
     const { container } = render(<PerfCompareCard card={base} />);
@@ -99,14 +121,14 @@ describe('PerfCompareCard 계획 대비 추정(%)', () => {
 
 describe('PerfCompareCard 2027 계획 보기(26 추정 / 27 계획, 2026-10-29)', () => {
   const plan: PerfCompareCardData = {
-    ...base, id: 'revenue', label: '27년 매출 (26 추정/27 계획)', accent: 'brand',
+    ...base, id: 'revenue', label: '매출 (26 추정/27 계획)', accent: 'brand',
     planStr: '392.2억원', estStr: '387.5억원', planNum: 392.2, estNum: 387.5, diffStr: '-4.7억원', diffUp: false,
     rateStr: '98.8%', rateLabel: '26 추정 대비',
   };
 
   it('제목 끝 "(26 추정/27 계획)"도 둘째 줄(.labelSuffix)로 따로 그린다', () => {
     const { container } = render(<PerfCompareCard card={plan} />);
-    expect(container.querySelector(`.${styles.labelMain}`)?.textContent?.trim()).toBe('27년 매출');
+    expect(container.querySelector(`.${styles.labelMain}`)?.textContent?.trim()).toBe('매출');
     expect(container.querySelector(`.${styles.labelSuffix}`)?.textContent).toBe('(26 추정/27 계획)');
   });
 

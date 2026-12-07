@@ -7,6 +7,13 @@
   gap: 24px;
 }
 
+/* 2027 계획 보기 카드 2줄 — 줄 사이 간격은 카드 사이 간격(kpiGrid gap)과 같게 */
+.kpiRows {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .empty {
   display: flex;
   align-items: center;

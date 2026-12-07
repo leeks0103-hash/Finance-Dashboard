@@ -156,6 +156,8 @@ export interface PerformancePlanViewModel {
   /** "2027년" — 시트 이름에서 온 연도, 없으면 빈 글자 */
   yearLabel:         string;
   kpiCards:          PerfCompareCardData[];
+  /** 둘째 줄 — 27 추정 / 27 계획 카드. 27 추정은 아직 데이터가 없어 왼쪽 값이 '-'(2026-12-07) */
+  kpiCards27:        PerfCompareCardData[];
   chart:             PlanChartData | null;
   /** 구성 카드 상태 — mode: 파이(기본, 개별) / 막대(파트 비교). 파이 범위는 전체·팀·파트 중 하나 */
   compositionView: {
@@ -263,18 +265,53 @@ export const usePerformancePlanViewModel = (): PerformancePlanViewModel => {
     const gross27 = y27.gross ?? 0;
     const profit27 = y27.profit ?? 0;
     return [
-      mk('revenue', '27년 매출 (26 추정/27 계획)', 'brand', y26.revenue, y27.revenue, 'revenue'),
-      mk('cost', '27년 직접 원가 (26 추정/27 계획)', 'purple', y26.cost, y27.cost, 'costDirect'),
-      mk('overhead', '27년 공통원가 (26 추정/27 계획)', 'purple', y26.overhead, y27.overhead ?? 0, 'costOverhead'),
+      mk('revenue', '매출 (26 추정/27 계획)', 'brand', y26.revenue, y27.revenue, 'revenue'),
+      mk('cost', '직접 원가 (26 추정/27 계획)', 'purple', y26.cost, y27.cost, 'costDirect'),
+      mk('overhead', '공통원가 (26 추정/27 계획)', 'purple', y26.overhead, y27.overhead ?? 0, 'costOverhead'),
       {
-        ...mk('grossProfit', '27년 매출이익 (26 추정/27 계획)', gross27 >= 0 ? 'profit' : 'loss', y26.gross, gross27,
+        ...mk('grossProfit', '매출이익 (26 추정/27 계획)', gross27 >= 0 ? 'profit' : 'loss', y26.gross, gross27,
           gross27 >= 0 ? 'profit' : 'loss'),
         sub: '매출 - (직접원가 + 공통원가)',
       },
-      mk('labor', '27년 인건비 (26 추정/27 계획)', 'purple', y26.labor, y27.labor ?? 0, 'costLabor'),
-      mk('mgmt', '27년 관리비 (26 추정/27 계획)', 'purple', y26.mgmt, y27.mgmt ?? 0, 'costMgmt'),
+      mk('labor', '인건비 (26 추정/27 계획)', 'purple', y26.labor, y27.labor ?? 0, 'costLabor'),
+      mk('mgmt', '관리비 (26 추정/27 계획)', 'purple', y26.mgmt, y27.mgmt ?? 0, 'costMgmt'),
       {
-        ...mk('profit', '27년 경상손익 (26 추정/27 계획)', profit27 >= 0 ? 'profit' : 'loss', y26.profit, profit27, 'costProfit'),
+        ...mk('profit', '경상손익 (26 추정/27 계획)', profit27 >= 0 ? 'profit' : 'loss', y26.profit, profit27, 'costProfit'),
+        sub: `손익률 ${(total.avg_profit_rate ?? 0).toFixed(1)}%`,
+      },
+    ];
+  }, [total]);
+
+  // 둘째 줄 카드 — "27 추정 / 27 계획"(2026-12-07 요청). 27 추정은 원본에 없음(2027 시트에 '27 추정' 열이 없고 2027 실적·추정 시트도 아직 없음) →
+  // 왼쪽(27 추정) 칸은 '-'·차이·비율 없음. 2027 추정 데이터가 생기면 여기서 왼쪽 값을 채우고 차이·비율을 붙일 것(첫째 줄 mk와 같은 모양).
+  // 오른쪽(27 계획)은 첫째 줄과 같은 값
+  const kpiCards27 = useMemo((): PerfCompareCardData[] => {
+    const y27 = total?.y27;
+    if (!total || !y27) return [];
+    const mk27 = (
+      id: string, label: string, accent: Accent, v27: number, colorRole: PerfColorRole,
+    ): PerfCompareCardData => {
+      const e = toEokNum(v27);
+      return {
+        kind: 'compare', id, label, accent, colorRole,
+        planStr: '-', estStr: `${e.toFixed(1)}억원`, planNum: 0, estNum: e, diffStr: '', diffUp: true,
+        estTitle: `27 계획 ${thousandWonTitle(v27)}`,
+      };
+    };
+    const gross27 = y27.gross ?? 0;
+    const profit27 = y27.profit ?? 0;
+    return [
+      mk27('revenue', '매출 (27 추정/27 계획)', 'brand', y27.revenue, 'revenue'),
+      mk27('cost', '직접 원가 (27 추정/27 계획)', 'purple', y27.cost, 'costDirect'),
+      mk27('overhead', '공통원가 (27 추정/27 계획)', 'purple', y27.overhead ?? 0, 'costOverhead'),
+      {
+        ...mk27('grossProfit', '매출이익 (27 추정/27 계획)', gross27 >= 0 ? 'profit' : 'loss', gross27, gross27 >= 0 ? 'profit' : 'loss'),
+        sub: '매출 - (직접원가 + 공통원가)',
+      },
+      mk27('labor', '인건비 (27 추정/27 계획)', 'purple', y27.labor ?? 0, 'costLabor'),
+      mk27('mgmt', '관리비 (27 추정/27 계획)', 'purple', y27.mgmt ?? 0, 'costMgmt'),
+      {
+        ...mk27('profit', '경상손익 (27 추정/27 계획)', profit27 >= 0 ? 'profit' : 'loss', profit27, 'costProfit'),
         sub: `손익률 ${(total.avg_profit_rate ?? 0).toFixed(1)}%`,
       },
     ];
@@ -304,6 +341,7 @@ export const usePerformancePlanViewModel = (): PerformancePlanViewModel => {
     isEmpty: !isLoading && !total?.y27,
     yearLabel: summary?.year ? `${summary.year}년` : '',
     kpiCards,
+    kpiCards27,
     chart,
     compositionView: {
       mode: compMode, setMode: setCompMode,
