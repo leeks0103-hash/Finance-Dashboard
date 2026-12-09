@@ -57,8 +57,6 @@ const PlanResult = ({ st }: { st: NonNullable<PerfUpdateStatus['plan27']> }) => 
   );
 };
 
-void PlanResult; // 2027 계획 보기 숨김(2026-12-07) — 안 쓰는 로컬 변수 오류(noUnusedLocals) 방지, 복구 시 삭제
-
 /**
  * 관리자 기능 > 실적현황 파일 자동 반영(2026-10-14).
  * 사람은 data/에 새 '사업계획 통합관리 파일'을 넣기만(여기로 끌어다 놓기 = 같은 일) — 서버가 열 맞추기(자동·H-chat)·계산식 검증 후
@@ -168,10 +166,8 @@ const PerfUpdatePanel = () => {
           )}
         </div>
       )}
-      {/* 2027 사업계획 시트 반영 상태 숨김(2026-12-07) — 복구: 아래 줄 주석 해제 + 파일 위 `void PlanResult;` 삭제
-          (그 파일에 계획 시트가 있을 때만 — 없으면 서버가 plan27 키를 안 줌)
+      {/* 2027 사업계획 시트 반영 상태 — 그 파일에 계획 시트가 있을 때만(없으면 서버가 이 키를 안 줌) */}
       {status?.plan27?.file && <PlanResult st={status.plan27} />}
-      */}
       {!!status?.files?.length && (
         <div className={styles.muted} title={status.files.join('\n')}>
           data 폴더 실적 파일 {status.files.length}개: 가장 최신(파일명 날짜 기준)을 씁니다

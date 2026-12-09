@@ -120,7 +120,7 @@ return <KpiCard value={vm.revenue} />;
 - **2027 사업계획 시트 = 계획 뷰(`?view=plan27`, 2026-10-29)** — 27년 파일의 `2027년 (사업계획)` 시트. 실적 뷰(위)와 **같은 파일·같은 자동 반영 절차**(`perf_autoupdate.prepare(view=)`),
   상태는 `perf_update_status.json`의 `plan27` 키(실적 상태는 최상위 그대로, `write_status`가 뷰별로 병합 — 서로 안 지움).
   - **카드 2줄(2026-12-07)**: 첫째 줄 "26 추정 / 27 계획", 둘째 줄 "27 추정 / 27 계획". 시트에 **27 추정 열이 없어** 둘째 줄 왼쪽은 '-'(데이터가 생기면 `usePerformancePlanViewModel.kpiCards27`에서 채움)
-  - **화면 입구 숨김(2026-12-07)**: 필터바 "보기" 칩·`PerformancePage` 분기·관리자 2027 시트 상태 블록을 주석 처리(복구 방법은 각 주석). 백엔드·계획 화면 코드는 그대로라 API(`?view=plan27`)는 직접 부르면 응답함
+  - **관리자만 들어갈 수 있음(2026-12-07)**: 일반 사용자는 필터바 "보기" 칩에 2027년(사업계획)이 안 보이고(`usePerfViews`가 서버의 `plan27.available=false`를 받음, 필터바·`PerformancePage`·`usePerformanceOptions`가 `adminAuthed`로도 한 번 더 거름 — 예전에 저장된 plan27은 실적으로 되돌림), **서버도 `view=plan27`을 403**(`performance._plan_view_admin_only`, 주소로 직접 불러도 못 봄). 11-02·12-07에 한때 주석 처리로 숨겼다가 이 방식으로 바뀜
   - **시트 이름**: 연도 + '계획'이 든 시트(`performance.is_plan_sheet`, N월 실적 시트 제외). `(사업계획 참조)`·`기타. 사업계획 재정리(…)` 같은 보조 시트는 안 걸림. 실적 쪽 `_resolve_perf_sheet`는 그대로(계획 시트를 실적으로 뽑지 않음)
   - **기준월·실적·누계가 없음**: 월별 값(AT~BE)은 **계획 분배**. `jun_actual`·`acc_*`는 0, 달성률·진도율·인사이트·산출 근거(breakdown)·재무 대조·인당 차트는 이 뷰에서 미지원(`/insights`는 400)
   - **열 맵** `_PERF_COL_MAP_PLAN27`(실적과 **같은 내부 필드 이름 재사용 — 의미가 다름**): `plan_initial` ← Z "2026 연간 추정"(= 비교 기준, **최초계획 아님**) / `jun_check_total` ← AS "2027 사업계획 합계"(= 27 계획) / `chk_m01..12` ← AT~BE

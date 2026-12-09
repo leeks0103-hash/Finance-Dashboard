@@ -42,6 +42,7 @@ def perf_df(tmp_path_factory):
 def perf_client(perf_df, monkeypatch):
     """실적·계획 두 뷰가 같은 합성 프레임을 돌려주는 미니 앱 — 재무 이력은 빈 값(운영 data 안 읽음)"""
     df, sheet, year = perf_df
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: True)   # 계획 뷰(?view=plan27)는 관리자만(2026-12-07)
     monkeypatch.setattr(P, "get_perf_df", lambda view="actual": df)
     monkeypatch.setitem(P._plan_cache, "year", year)
     monkeypatch.setitem(P._plan_cache, "sheet", sheet)

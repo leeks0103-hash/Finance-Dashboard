@@ -11,11 +11,19 @@ import pytest
 from flask import Flask
 from openpyxl import Workbook
 
+import auth
 import paths
 import perf_autoupdate as pa
 import performance as P
 
 N_PAIRS = 60   # validate()가 매출행 50개 이상을 요구
+
+
+@pytest.fixture(autouse=True)
+def _as_admin(monkeypatch):
+    """2027 계획 뷰(?view=plan27)는 관리자만(2026-12-07, performance._plan_view_admin_only) — 이 모듈의 계획 뷰 테스트는 관리자로.
+    비관리자 동작은 TestPlanViewAdminOnly가 자기 안에서 다시 바꿔 확인"""
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: True)
 BLOCK_LABELS = ["매출", "원가", "공통원가", "인건비", "자산", "관리비", "손익"]
 
 
@@ -374,3 +382,60 @@ class TestViewsEndpoint:
         monkeypatch.setitem(P._plan_cache, "year", 0)
         v = self._client(monkeypatch, pd.DataFrame(), pd.DataFrame({"x": [1]}), "2026년 (9월 집계)").get("/api/performance/views").get_json()
         assert v["plan27"]["available"] is False and v["actual"]["available"] is True
+
+
+class TestPlanViewAdminOnly:
+    """2027 계획 뷰는 관리자만(2026-12-07) — 화면의 보기 칩만 숨기면 주소로 직접 불러 볼 수 있어서 서버가 막음"""
+
+    @pytest.fixture
+    def client(self, tmp_path, monkeypatch):
+        f = tmp_path / "plan.xlsx"
+        _make_plan_workbook(f)
+        df, sheet, year, _ = P.read_perf_frame(str(f), view="plan27")
+        monkeypatch.setattr(P, "get_perf_df", lambda view="actual": df)
+        monkeypatch.setitem(P._plan_cache, "year", year)
+        monkeypatch.setitem(P._plan_cache, "sheet", sheet)
+        monkeypatch.setattr(pa, "read_status", lambda view="actual": {"serving_sheet": "2026년 (9월 집계)"})
+        app = Flask(__name__)
+        app.register_blueprint(P.perf_bp)
+        return app.test_client()
+
+    PLAN_URLS = [
+        "/api/performance/summary?view=plan27",
+        "/api/performance/data?view=plan27",
+        "/api/performance/options?view=plan27",
+        "/api/performance/data/export?view=plan27",
+        "/api/performance/summary/breakdown?view=plan27&chart=monthly&series=0&key=x",
+        "/api/performance/insights?view=plan27",
+    ]
+
+    @pytest.mark.parametrize("url", PLAN_URLS)
+    def test_non_admin_gets_403_for_every_plan27_endpoint(self, client, monkeypatch, url):
+        monkeypatch.setattr(auth, "is_admin", lambda req=None: False)
+        r = client.get(url)
+        assert r.status_code == 403 and r.get_json() == {"ok": False, "error": "관리자만 볼 수 있습니다"}
+
+    @pytest.mark.parametrize("url", PLAN_URLS[:3])
+    def test_admin_still_gets_plan27(self, client, url):
+        assert client.get(url).status_code == 200
+
+    def test_non_admin_still_gets_the_actual_view(self, client, monkeypatch):
+        """view 생략·view=actual은 그대로 — 막는 건 plan27뿐"""
+        monkeypatch.setattr(auth, "is_admin", lambda req=None: False)
+        assert client.get("/api/performance/summary").status_code == 200
+        assert client.get("/api/performance/summary?view=actual").status_code == 200
+        assert client.get("/api/performance/summary?view=%20plan27").status_code == 403   # 공백을 붙여도 plan27로 읽히니 막힘
+
+    def test_views_hides_plan27_from_non_admin_without_loading_the_plan_sheet(self, client, monkeypatch):
+        loaded = []
+        df = P.get_perf_df()
+        monkeypatch.setattr(P, "get_perf_df", lambda view="actual": (loaded.append(view), df)[1])
+        monkeypatch.setattr(auth, "is_admin", lambda req=None: False)
+        v = client.get("/api/performance/views").get_json()
+        assert v["plan27"] == {"available": False, "sheet": None, "year": None}
+        assert v["actual"]["available"] is True
+        assert "plan27" not in loaded        # 비관리자 요청에선 계획 시트를 읽지도 않음
+
+    def test_views_shows_plan27_to_admin(self, client):
+        v = client.get("/api/performance/views").get_json()
+        assert v["plan27"]["available"] is True and v["plan27"]["sheet"] == "2027년 (사업계획)"

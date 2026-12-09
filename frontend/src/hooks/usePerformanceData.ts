@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { useEffect } from 'react';
 import { getPerfData, getPerfOptions } from '@/api/performance.api';
 import { usePerfStore } from '@/store/perf.store';
+import { useUiStore } from '@/store';
 import type { PageParams, PagedResponse } from '@/types/finance.types';
 import type { PerfProject } from '@/types/performance.types';
 import type { ColumnFilterValue } from '@/types/columnFilter.types';
@@ -49,7 +50,10 @@ export const usePerformanceData = (page: PageParams, progress = '', columnFilter
 
 /** 팀·파트 옵션 — 보기(실적/2027 계획)별로 따로(2026-10-29, 계획 시트에만 있는 파트·팀이 생길 수 있어서) */
 export const usePerformanceOptions = () => {
-  const view = usePerfStore(s => s.perfView);
+  // 2027 계획 보기는 관리자만(2026-12-07) — 일반 사용자는 저장된 보기가 plan27이어도 실적 옵션만 요청(서버는 plan27을 403으로 막음)
+  const stored = usePerfStore(s => s.perfView);
+  const isAdmin = useUiStore(s => s.adminAuthed);
+  const view = stored === 'plan27' && isAdmin ? 'plan27' : 'actual';
   return useQuery({
     queryKey:          ['perf-options', view],
     queryFn:           () => getPerfOptions(view),

@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from flask import Blueprint, jsonify, request
 from markupsafe import escape as html_escape
 
+import auth
 import headcount
 from shared import is_ranked_valid_code, safe_mtime, sort_frame, strip_part_prefix, PART_PREFIX_RE, open_excel_file, nonblank, parse_page_args
 from auth import admin_required
@@ -19,6 +20,15 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 perf_bp = Blueprint("performance", __name__)
+
+
+@perf_bp.before_request
+def _plan_view_admin_only():
+    """2027 계획 뷰(?view=plan27)는 **관리자만**(2026-12-07). 화면의 "보기" 칩만 숨기면 주소로 직접 불러 볼 수 있어서 서버가 막음 —
+    /summary·/data·/options·/data/export·/insights·/summary/breakdown 전부 한 곳에서. auth.is_admin을 모듈 속성으로 불러 테스트가 바꿔치기할 수 있게 함"""
+    if request.args.get("view", "").strip() == "plan27" and not auth.is_admin():
+        return jsonify({"ok": False, "error": "관리자만 볼 수 있습니다"}), 403
+    return None
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DATA_DIR  = os.path.join(_BASE_DIR, "data")
@@ -1564,14 +1574,17 @@ def build_plan_summary():
 def api_perf_views():
     """화면 전환(2026 실적 / 2027 계획)이 쓸 수 있는 뷰 목록 — 계획 시트가 없으면 plan27.available=False(칩을 숨김)"""
     actual = get_perf_df()
-    plan = get_perf_df("plan27")
+    # 2027 계획 뷰는 관리자만(2026-12-07) — 일반 사용자에겐 없는 것처럼(available=False)이라 프론트가 칩을 안 그림, 계획 시트도 안 읽음
+    admin = auth.is_admin()
+    plan = get_perf_df("plan27") if admin else None
     import perf_autoupdate
     return jsonify({
         "actual": {"available": not actual.empty,
                    # 전환 칩 이름 — 실제 시트명("2026년 (9월 집계)")을 그대로 보여 두 시트가 한눈에 구분되게(2026-10-29)
                    "sheet": perf_autoupdate.read_status().get("serving_sheet"),
                    "base": {"year": _perf_current_year, "month": _perf_current_month} if _perf_current_month else None},
-        "plan27": {"available": not plan.empty, "sheet": _plan_cache["sheet"], "year": _plan_cache["year"] or None},
+        "plan27": ({"available": not plan.empty, "sheet": _plan_cache["sheet"], "year": _plan_cache["year"] or None}
+                   if admin else {"available": False, "sheet": None, "year": None}),
     })
 
 

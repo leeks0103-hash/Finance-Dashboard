@@ -2,10 +2,9 @@
 // import { createColumnHelper } from '@tanstack/react-table';
 // import type { PerfPartRow } from '@/hooks/viewmodels/usePerformanceViewModel';
 import { useState } from 'react';
-// 2027 계획 보기 숨김(2026-12-07) — 복구하려면 아래 세 줄 주석 해제 + 맨 아래 PerformancePage 분기 복구
-// import { usePerfStore } from '@/store/perf.store';
-// import { usePerfViews } from '@/hooks/usePerfViews';
-// import PerformancePlanPage from './PerformancePlanPage';
+import { usePerfStore } from '@/store/perf.store';
+import { usePerfViews } from '@/hooks/usePerfViews';
+import PerformancePlanPage from './PerformancePlanPage';
 import { usePerformanceViewModel } from '@/hooks/viewmodels/usePerformanceViewModel';
 import { useFinanceCodes } from '@/hooks/useFinanceCodes';
 import { DataTable, InfoButton, FilterSelect, HrefDownloadButton, RefreshSpinner, ErrorFallback } from '@/components/ui';
@@ -272,16 +271,15 @@ const PerformanceActualPage = () => {
 
 /**
  * 경영실적 탭 — 보기(2026 실적 / 2027 계획)에 따라 화면 전체가 갈림(2026-10-29). 실적 보기(위 PerformanceActualPage)는 예전 그대로.
- * 저장된 보기가 계획인데 서버에 계획 시트가 없어졌으면(plan27.available=false) 실적으로 — 응답 전엔 저장된 보기를 그대로 둠(깜빡임 방지)
+ * **2027 계획 보기는 관리자만**(2026-12-07) — 일반 사용자는 저장돼 있던 보기가 계획이어도 항상 실적(서버도 view=plan27을 403으로 막음, performance._plan_view_admin_only).
+ * 관리자라도 저장된 보기가 계획인데 서버에 계획 시트가 없어졌으면(plan27.available=false) 실적으로 — 응답 전엔 저장된 보기를 그대로 둠(깜빡임 방지)
  */
-// 2027 계획 보기 다시 숨김(2026-12-07) — 11-26에 켰던 것. 화면 입구만 막았고 백엔드(?view=plan27)·계획 화면 코드는 그대로.
-// 복구: 위 import 3줄 + 아래 원래 분기 + PerformanceFilterBar의 "보기" 칩·effect 주석 해제
-// const PerformancePage = () => {
-//   const view = usePerfStore(s => s.perfView);
-//   const { data: views } = usePerfViews();
-//   const planAvailable = views ? views.plan27.available : true;
-//   return view === 'plan27' && planAvailable ? <PerformancePlanPage /> : <PerformanceActualPage />;
-// };
-const PerformancePage = () => <PerformanceActualPage />;
+const PerformancePage = () => {
+  const view = usePerfStore(s => s.perfView);
+  const isAdmin = useUiStore(s => s.adminAuthed);
+  const { data: views } = usePerfViews();
+  const planAvailable = isAdmin && (views ? views.plan27.available : true);
+  return view === 'plan27' && planAvailable ? <PerformancePlanPage /> : <PerformanceActualPage />;
+};
 
 export default PerformancePage;

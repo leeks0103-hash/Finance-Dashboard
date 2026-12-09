@@ -13,6 +13,7 @@ import pytest
 from flask import Flask
 from openpyxl import load_workbook
 
+import auth
 import finance
 import performance as P
 
@@ -116,6 +117,7 @@ def plan_df(tmp_path_factory):
 
 @pytest.fixture
 def client(plan_df, monkeypatch):
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: True)   # 계획 뷰(?view=plan27)는 관리자만(2026-12-07)
     monkeypatch.setattr(P, "get_perf_df", lambda view="actual": plan_df)
 
     def fake_attach(rows):
