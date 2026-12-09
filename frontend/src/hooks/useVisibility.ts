@@ -32,6 +32,8 @@ export const useVisibilitySettings = () => {
   });
   return {
     settings: data ?? DEFAULTS,
+    /** 서버 응답을 한 번이라도 받았는지 — 투어처럼 공개 범위로 내용을 가르는 곳이 기본값으로 시작하지 않게(2026-12-08) */
+    isLoaded: data !== undefined,
     update:   mutation.mutate,
     isSaving: mutation.isPending,
     isError:  mutation.isError,

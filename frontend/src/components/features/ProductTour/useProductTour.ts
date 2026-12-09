@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { driver, type Driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { useUiStore } from '@/store';
+import { useVisible, useVisibilitySettings } from '@/hooks/useVisibility';
 import { pathToTab } from '@/utils/routing';
 import type { TabId } from '@/components/ui/TabNav/TabNav';
-import { TOUR_STEPS, type TourStepDef } from './tourSteps';
+import {
+  TOUR_VERSION, UPDATE_INTRO, pickTourSteps, resolveDescription,
+  type TourContext, type TourStepDef,
+} from './tourSteps';
 import styles from './ProductTour.module.css';
+
+/** 'full' = 전체 투어(처음 오는 사람·⚙ 사용방법), 'new' = 이미 본 사람에게 새로 추가된 단계만 */
+type TourMode = 'full' | 'new';
 
 /** 탭 전환 직후 lazy 페이지·데이터 로딩을 기다리는 최대 시간 — 넘기면 그 단계는 건너뜀 */
 const WAIT_MS = 3000;
 /** 첫 방문 자동 실행 지연 — 첫 화면 fadeUp 애니메이션이 끝난 뒤 시작 */
 const AUTO_START_DELAY_MS = 1000;   // 로그인 화면이 걷히는 시간(0.5초) 뒤에 시작(2026-10-13)
+/** 공개 범위 응답을 기다리는 최대 시간 — 서버가 안 닿아도 투어가 영영 안 뜨지는 않게(그땐 기본값 기준) */
+const VISIBILITY_WAIT_MS = 5000;
 
 const selectorOf = (def: TourStepDef) => (def.anchor ? `[data-tour="${def.anchor}"]` : undefined);
 
@@ -43,20 +52,55 @@ export const useProductTour = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const tourSeen = useUiStore(s => s.tourSeen);
+  const tourVersion = useUiStore(s => s.tourVersion);
   const markTourSeen = useUiStore(s => s.markTourSeen);
+
+  // 단계 내용·노출을 가르는 화면 상태(2026-12-08) — 파일·폴더 바로가기 버튼은 공개 범위(서버) **그리고** 이 브라우저의 도구 설치 표시가
+  // 있어야 보이므로(App의 FileOpenVisibleContext와 같은 조건), 안 보이는 버튼을 설명하지 않고 설치 안내를 대신 넣음.
+  // ⚠️ useVisible을 `||`로 묶어 부르지 말 것(훅 호출 순서가 바뀌어 화면이 깨짐 — useOpenToolViewModel 주석 참고)
+  const toolInstalled = useUiStore(s => s.openToolInstalled);
+  const filePublic = useVisible('fileOpen');
+  const folderPublic = useVisible('folderOpen');
+  const requestPublic = useVisible('extractRequest');
+  const { isLoaded: visibilityLoaded } = useVisibilitySettings();
+  // 공개 범위 응답 전엔 기본값(바로가기 숨김)이라 투어 내용이 틀리게 나옴 — 응답을 기다리되 서버가 안 닿아도 영영 안 뜨지는 않게 상한을 둠
+  const [visibilityWaited, setVisibilityWaited] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setVisibilityWaited(true), VISIBILITY_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  const ctxReady = visibilityLoaded || visibilityWaited;
+  const ctx = useMemo<TourContext>(() => ({
+    fileOpen:    filePublic && toolInstalled,
+    folderOpen:  folderPublic && toolInstalled,
+    request:     requestPublic,
+    toolOffered: filePublic || folderPublic,
+    toolMissing: (filePublic || folderPublic) && !toolInstalled,
+  }), [filePublic, folderPublic, requestPublic, toolInstalled]);
 
   // 콜백 안에서 최신 탭을 읽기 위한 ref (driver 콜백은 시작 시점 클로저에 고정됨)
   const tabRef = useRef<TabId>(pathToTab(pathname));
   tabRef.current = pathToTab(pathname);
   const driverRef = useRef<Driver | null>(null);
 
-  const start = useCallback(() => {
+  // mode 'new'는 자동 실행 전용 — ⚙ 메뉴 버튼은 인자 없이(또는 클릭 이벤트가 들어와도) 항상 전체 투어
+  const start = useCallback((modeArg?: unknown) => {
     if (driverRef.current?.isActive()) return;
+    const mode: TourMode = modeArg === 'new' ? 'new' : 'full';
     const originTab = tabRef.current;
     let busy = false;
     // 평소엔 안 보이는 단계(데이터 이상 배지 — 헤더에 있어 어느 탭에서든 판별 가능)는 시작할 때 아예 뺌.
     // 예전엔 단계 수(14)에 그대로 넣고 넘어갈 때 건너뛰어서 진행 표시가 12 → 14로 튀었음(2026-09-30)
-    const defs = TOUR_STEPS.filter(def => !def.optional || findVisible(def));
+    const picked = pickTourSteps({
+      mode,
+      seenVersion: Math.max(tourVersion, 1),   // 버전 기록이 없던 시절에 본 사람 = 1
+      ctx,
+      domVisible: def => !!findVisible(def),
+    });
+    // 이미 본 사람에게 보여줄 새 단계가 이 사용자에겐 하나도 없으면(기능이 안 열려 있음) 조용히 '봤음' 처리 — 매번 다시 시도하지 않게
+    if (picked.length === 0) { markTourSeen(TOUR_VERSION); return; }
+    // 새 단계만 보여줄 땐 맨 앞에 "새로 추가된 안내" — 지금 보던 탭에서 시작(탭을 억지로 옮기지 않음)
+    const defs: TourStepDef[] = mode === 'new' ? [{ tab: originTab, ...UPDATE_INTRO }, ...picked] : picked;
 
     // 탭이 바뀌면 이동 → 요소가 뜰 때까지 대기 → 해당 단계로. optional 단계는 기다리지 않음
     const go = async (d: Driver, index: number) => {
@@ -79,7 +123,7 @@ export const useProductTour = () => {
       element: def.anchor ? (() => findVisible(def) as Element) : undefined,
       popover: {
         title: def.title,
-        description: def.description,
+        description: resolveDescription(def, ctx),
         side: def.side,
         align: def.align ?? 'start',
       },
@@ -113,7 +157,7 @@ export const useProductTour = () => {
         if (i > 0) void go(drv, i - 1);
       },
       onDestroyed: () => {
-        markTourSeen();
+        markTourSeen(TOUR_VERSION);
         driverRef.current = null;
         // 투어가 다른 탭에서 끝났으면 시작했던 탭으로 복귀
         if (tabRef.current !== originTab) navigate(`/${originTab}`);
@@ -124,14 +168,17 @@ export const useProductTour = () => {
     const first = defs[0];
     if (first.tab !== tabRef.current) navigate(`/${first.tab}`);
     d.drive(0);
-  }, [navigate, markTourSeen]);
+  }, [navigate, markTourSeen, tourVersion, ctx]);
 
-  // 첫 방문 1회 자동 실행 — 배포 전이라 계정 대신 브라우저(localStorage) 기준
+  // 자동 실행 — 배포 전이라 계정 대신 브라우저(localStorage) 기준.
+  // 처음 오는 사람은 전체 투어, 이미 본 사람은 본 버전 뒤에 추가된 단계만 한 번(2026-12-08)
   useEffect(() => {
-    if (tourSeen) return;
-    const t = window.setTimeout(start, AUTO_START_DELAY_MS);
+    if (!ctxReady) return;
+    const seenVersion = tourSeen ? Math.max(tourVersion, 1) : 0;
+    if (seenVersion >= TOUR_VERSION) return;
+    const t = window.setTimeout(() => start(tourSeen ? 'new' : 'full'), AUTO_START_DELAY_MS);
     return () => window.clearTimeout(t);
-  }, [tourSeen, start]);
+  }, [ctxReady, tourSeen, tourVersion, start]);
 
   // 언마운트 시 오버레이가 남지 않도록
   useEffect(() => () => driverRef.current?.destroy(), []);

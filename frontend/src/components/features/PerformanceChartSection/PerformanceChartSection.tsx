@@ -795,6 +795,8 @@ function SortableChart({ id, fullRow, spanClassName, dropState, noHandle, childr
   return (
     <div
       ref={setNodeRef}
+      // 사용법 투어가 차트 카드를 하나씩 가리키는 앵커(2026-12-08) — 순서를 바꿔도 id로 따라감. tourSteps.ts의 anchor와 맞출 것
+      data-tour={`perf-chart-${id}`}
       className={[fullRow ? styles.fullRow : '', spanClassName ?? '',
         dropState === 'ok' ? styles.dropOk : dropState === 'bad' ? styles.dropBad : ''].filter(Boolean).join(' ') || undefined}
       style={{

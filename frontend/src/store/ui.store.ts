@@ -26,7 +26,10 @@ interface UiStore {
   /** 사용법 투어(driver.js)를 본 적 있는지 — 첫 방문 1회 자동 실행 판별용.
    *  배포 전이라 사용자 계정으로 구분할 수 없어 임시로 브라우저(localStorage) 기준 */
   tourSeen: boolean;
-  markTourSeen: () => void;
+  /** 마지막으로 본 투어 버전(2026-12-08) — 투어에 단계를 추가하면 TOUR_VERSION을 올려, 이미 본 사람에게는 새 단계만 한 번 자동 안내.
+   *  이 값이 생기기 전에 본 사람은 0(= tourSeen만 true)이라 버전 1로 취급 */
+  tourVersion: number;
+  markTourSeen: (version: number) => void;
 
   /** 2027 계획 보기 상단 안내 문구를 닫았는지(2026-10-29) — 닫으면 이 브라우저에선 다시 안 보임(localStorage) */
   planNoteDismissed: boolean;
@@ -86,7 +89,8 @@ export const useUiStore = create<UiStore>()(
       setAiTriggered: (tab) => set(s => ({ aiTriggered: { ...s.aiTriggered, [tab]: true } })),
 
       tourSeen: false,
-      markTourSeen: () => set({ tourSeen: true }),
+      tourVersion: 0,
+      markTourSeen: (version) => set({ tourSeen: true, tourVersion: version }),
 
       planNoteDismissed: false,
       dismissPlanNote: () => set({ planNoteDismissed: true }),
@@ -116,7 +120,7 @@ export const useUiStore = create<UiStore>()(
       name: 'ui-store',
       // 그래프 수치·표 실제값·재무 대조·투어 시청 여부·차트 색만 로컬에 저장 — 나머지는 세션 한정
       partialize: (s) => ({
-        showChartLabels: s.showChartLabels, showRawValues: s.showRawValues, showFinCompare: s.showFinCompare, tourSeen: s.tourSeen,
+        showChartLabels: s.showChartLabels, showRawValues: s.showRawValues, showFinCompare: s.showFinCompare, tourSeen: s.tourSeen, tourVersion: s.tourVersion,
         chartColors: s.chartColors, planNoteDismissed: s.planNoteDismissed, openToolInstalled: s.openToolInstalled, achieveView: s.achieveView, costView: s.costView,
         notificationSeen: s.notificationSeen,
       }),
@@ -127,7 +131,9 @@ export const useUiStore = create<UiStore>()(
         const seen = p.notificationSeen;
         const seenOk = seen && typeof seen === 'object' && !Array.isArray(seen)
           && Object.values(seen).every(v => typeof v === 'number' && Number.isFinite(v));
-        return { ...current, ...p, chartColors: sanitizeChartColorSet(p.chartColors), notificationSeen: seenOk ? seen : null };
+        // 투어 버전도 숫자가 아니면 버림(0 = 버전 기록 없음)
+        const tv = Number.isFinite(p.tourVersion) && (p.tourVersion as number) > 0 ? Math.floor(p.tourVersion as number) : 0;
+        return { ...current, ...p, chartColors: sanitizeChartColorSet(p.chartColors), notificationSeen: seenOk ? seen : null, tourVersion: tv };
       },
     },
   ),

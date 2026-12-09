@@ -34,6 +34,48 @@
   font-weight: 700;
 }
 
+/* 셀 팝업 버튼 그림(tourSteps.ts popupButtonsHtml) — 실제 팝업의 아이콘 버튼(CellPopup)과 같은 모양의 작은 칸 + 설명.
+   description은 innerHTML이라 CSS 모듈 해시 클래스를 못 써서 :global 클래스로 */
+.popover :global(.tourRow) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 7px;
+}
+.popover :global(.tourRow:first-of-type) {
+  margin-top: 10px;
+}
+.popover :global(.tourBtn) {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text-sub);
+}
+.popover :global(.tourBtn svg) {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.popover :global(.tourNote) {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
 .popover :global(.driver-popover-close-btn) {
   color: var(--text-muted);
   top: 6px;
