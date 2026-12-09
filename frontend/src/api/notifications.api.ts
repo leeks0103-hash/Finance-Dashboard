@@ -9,6 +9,9 @@ export interface ExtractAlertCounts {
   failed: number;
   /** 원본 수정됨 — 마지막 추출 뒤에 원본이 바뀐 파일 */
   modified: number;
+  /** 원본 파일 없음 — 원본 폴더에서 지워졌거나 이름이 바뀌었는데 옛 행이 남은 파일(관리자가 '삭제된 파일 정리'로 지움, 2026-12-09).
+   *  구버전 서버·옛 저장값이면 없음 */
+  removed?: number;
 }
 
 /** 확인 방식 — 정해진 시각에 / 시간대 안에서 일정 간격으로 */
@@ -41,7 +44,7 @@ export interface NotificationsResponse {
   last_error: string | null;
   finance: ExtractAlertCounts;
   kpi: ExtractAlertCounts;
-  /** 재무+KPI 세 항목 합계 — 0이면 배지 없음 */
+  /** 재무+KPI 네 항목(안 읽음·열기 실패·원본 수정됨·원본 파일 없음) 합계 — 0이면 알림 없음 */
   total: number;
   settings: NotificationSettings;
   /** 하루에 확인하는 시각 목록("HH:MM", 서버가 풀어 줌 — 정해진 시각이면 그대로, 일정 간격이면 시간대 안 간격마다) */

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui';
 import type { useExtractJob } from '@/hooks/useExtractJob';
 import {
-  useAdminExtractViewModel, EXTRACT_TARGET_LABEL, EXTRACT_MODE_INFO, PICK_MODES, DISABLED_MODES,
+  useAdminExtractViewModel, EXTRACT_TARGET_LABEL, EXTRACT_MODE_INFO, PICK_MODES, DISABLED_MODES, jobLabel, cleanupSummary,
 } from '@/hooks/viewmodels/useAdminExtractViewModel';
 import type { ExtractTarget } from '@/types/extract.types';
 import ExtractCoverage from './ExtractCoverage';
@@ -94,7 +94,9 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
             disabled={targets.length === 0 || locked || (mode === 'selected' && selectedFiles.length === 0)}
             onClick={vm.run}
           >
-            {extractJob.isRunning ? '추출 중…' : mode === 'selected' ? `선택한 ${selectedFiles.length}개 다시 추출` : '실행'}
+            {extractJob.isRunning
+              ? (extractJob.status?.mode === 'cleanup' ? '정리 중…' : '추출 중…')
+              : mode === 'selected' ? `선택한 ${selectedFiles.length}개 다시 추출` : '실행'}
           </Button>
           {/* 중지 — wb.save()가 파일 처리 루프 안에서 거의 안 불려서 대부분 안전하지만
               100% 보장은 아님(app.py api_extract_cancel 주석 참고). 확인창 거친 뒤 중지 */}
@@ -107,6 +109,7 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
 
         {extractJob.isRunning && extractJob.status?.started_at && (
           <span className={styles.result}>
+            {jobLabel(extractJob.status.mode)} · {extractJob.status.targets.map(t => EXTRACT_TARGET_LABEL[t]).join(' + ')} ·{' '}
             {extractJob.status.started_by ? `${extractJob.status.started_by} · ` : ''}
             {extractJob.status.started_at} 시작: 이 페이지를 떠나도 계속 진행됩니다
           </span>
@@ -117,7 +120,9 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
         {!extractJob.isRunning && extractJob.status?.finished_at && (
           <span className={extractJob.status.ok ? styles.result : styles.error}>
             {extractJob.status.ok
-              ? `완료 (${extractJob.status.finished_at})`
+              ? `${jobLabel(extractJob.status.mode)} 완료 (${extractJob.status.finished_at})`
+                + (extractJob.status.mode === 'cleanup' && cleanupSummary(extractJob.status.message)
+                  ? ` — ${cleanupSummary(extractJob.status.message)}` : '')
               : extractJob.status.cancelled
                 ? '중지됨'
                 : `실패: ${extractJob.status.message.slice(0, 300)}`}
@@ -128,7 +133,7 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
       {/* 추출 현황 — 폴더 파일 수 vs 실제로 들어간 파일, 안 된 파일과 이유(2026-10-01) */}
       {/* 목록에서 체크한 파일은 위 '선택' 방식에 그대로 담김(같은 selectedFiles) — 아래 바에서 바로 다시 추출도 가능(2026-10-29) */}
       <ExtractCoverage finishedAt={extractJob.status?.finished_at}
-        onRetryFailed={vm.retryFailed} retryDisabled={locked}
+        onRetryFailed={vm.retryFailed} onCleanup={vm.cleanupDeleted} retryDisabled={locked}
         selectedFiles={selectedFiles} onPick={vm.pickFromCoverage}
         onClearSelected={() => vm.setSelectedFiles([])} onRunSelected={vm.runSelected} />
 

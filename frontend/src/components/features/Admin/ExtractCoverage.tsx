@@ -26,6 +26,10 @@ const STATUS_HINT: Record<CoverageStatus, string> = {
 const MODIFIED_LABEL = '원본 수정됨';
 const MODIFIED_HINT = '마지막으로 추출한 시각보다 원본 PPT의 수정 시각이 늦은 파일, 내용은 열어 보지 않고 날짜만 비교. 대시보드 숫자가 옛 것일 수 있어 다시 추출 필요';
 
+/** 숨김·시스템 속성 파일 — 상태와 별개 표시(2026-12-09). 탐색기 "숨긴 항목"을 켜도 안 보일 수 있어 '파일이 없다'로 오해하기 쉬움 */
+const HIDDEN_LABEL = '숨김 파일';
+const HIDDEN_HINT = '숨김·시스템 속성이 붙은 파일, 파일은 폴더에 있고 대시보드에도 반영되지만 탐색기에선 안 보일 수 있음(↗로 열면 열림). 속성은 파일 담당자가 풀어야 함';
+
 // 막대·범례 순서 — 왼쪽부터 정상 → 확인 필요
 const ORDER: CoverageStatus[] = ['extracted', 'merged', 'no_table', 'pending', 'failed'];
 /** 바로 손봐야 하는 것(실패·미처리)은 펼쳐 두고, 정상일 수 있는 것(표 없음·합쳐짐)은 접어 둠 */
@@ -69,6 +73,7 @@ const ItemList = ({ items, target, picked, onPick, disabled }: ItemListProps) =>
         {it.modified
           ? <span className={`${styles.pill} ${styles.pill_modified}`}>{MODIFIED_LABEL}</span>
           : <span className={`${styles.pill} ${styles[`pill_${it.status}`]}`}>{STATUS_LABEL[it.status]}</span>}
+        {it.hidden && <span className={`${styles.pill} ${styles.pill_hidden}`} title={HIDDEN_HINT}>{HIDDEN_LABEL}</span>}
         {/* 클릭 = 파일명 복사, ↗ = 원본 열기(폴더에서 찾은 경로라 미처리·실패 파일도 열림) */}
         <span className={styles.file}><CopyText text={it.file} onOpen={openCoverageFileOrAlert} /></span>
         {/* 원본 오류(com_error 등)는 알아보기 어려워 화면엔 안 보이고 마우스 올렸을 때만 */}
@@ -87,13 +92,15 @@ interface SourceCardProps {
   target: ExtractTarget;
   /** 실패 파일만 다시 추출 — 없으면 버튼 안 그림 */
   onRetryFailed?: () => void;
+  /** 원본 폴더에 없는 파일의 옛 행 정리(확인창은 호출하는 쪽에서) — 없으면 버튼 안 그림 */
+  onCleanup?: () => void;
   retryDisabled?: boolean;
   /** 지금 '선택' 방식에 담긴 파일명 — 있으면 목록에 체크박스(실패·미처리·원본 수정됨 파일만) */
   picked?: ReadonlySet<string>;
   onPick?: PickHandler;
 }
 
-const SourceCard = ({ src, target, onRetryFailed, retryDisabled, picked, onPick }: SourceCardProps) => {
+const SourceCard = ({ src, target, onRetryFailed, onCleanup, retryDisabled, picked, onPick }: SourceCardProps) => {
   const by = (s: CoverageStatus) => src.items.filter(it => it.status === s);
   // DRM 파일도 포함 — 누가 원본을 고쳤을 수 있어 시도는 해봄(추출 스크립트가 원본 대신 로컬 사본을 엶)
   const retriable = by('failed').length;
@@ -104,7 +111,10 @@ const SourceCard = ({ src, target, onRetryFailed, retryDisabled, picked, onPick 
   const modifiedItems = src.items.filter(it => it.modified);
   const modifiedFiles = modifiedItems.map(it => it.file);
   const allModifiedPicked = modifiedFiles.length > 0 && modifiedFiles.every(f => picked?.has(f));
-  const needCheck = c.failed + c.pending + modifiedItems.length;
+  // 지워졌거나 이름이 바뀐 파일의 옛 행(orphans)도 확인 필요 — "!" 코드 불일치로 계속 보이는 원인이라(2026-12-09)
+  const needCheck = c.failed + c.pending + modifiedItems.length + src.orphans.length;
+  // 숨김·시스템 속성 파일 — 문제는 아니라 확인 필요 건수엔 안 넣고 따로 안내
+  const hiddenItems = src.items.filter(it => it.hidden);
   const allOk = needCheck === 0;
   return (
     <div className={styles.card}>
@@ -181,17 +191,35 @@ const SourceCard = ({ src, target, onRetryFailed, retryDisabled, picked, onPick 
           </details>
         );
       })}
+      {/* 원본 폴더에 없는 파일의 옛 행 — 접어 두면 못 보고 지나쳐서(2026-12-09) 경고로 펼쳐 두고, 관리자가 바로 정리할 수 있게 버튼 */}
       {src.orphans.length > 0 && (
-        <details className={styles.details}>
-          <summary>지워졌거나 이름이 바뀐 파일 {src.orphans.length}건</summary>
+        <div className={styles.orphanBox} role="alert">
+          <div className={styles.orphanHead}>
+            <span className={`${styles.pill} ${styles.pill_failed}`}>원본 파일 없음</span>
+            <b>지워졌거나 이름이 바뀐 파일 {src.orphans.length}건</b>
+            {onCleanup && (
+              <Button variant="danger" size="sm" className={styles.retryBtn} disabled={retryDisabled} onClick={onCleanup}
+                title="원본 폴더에 없는 파일의 옛 행을 지웁니다. PPT는 열지 않습니다">
+                삭제된 파일 {src.orphans.length}건 정리
+              </Button>
+            )}
+          </div>
           <p className={styles.groupHint}>
-            원본 폴더에서는 없어졌는데(삭제·이름 변경) 예전에 읽은 숫자가 아직 대시보드에 남아 있는 파일입니다.
-            다음 추출 때 자동으로 정리됩니다.
+            원본 폴더에서는 없어졌는데(삭제·이름 변경) 예전에 읽은 숫자가 아직 대시보드에 남아 있는 파일입니다. 상단 "!"에서 코드 불일치로 계속 보이는 원인이 됩니다.
+            선택·실패 파일 다시 추출로는 안 지워지고, 증분 추출 또는 위 버튼으로 정리됩니다.
           </p>
           <ul className={styles.list}>
             {/* 폴더에 없는 파일이라 열기(↗)는 없음 — 복사만 */}
             {src.orphans.map(f => <li key={f} className={styles.item}><span className={styles.file}><CopyText text={f} /></span></li>)}
           </ul>
+        </div>
+      )}
+      {/* 숨김·시스템 속성 파일 — 반영 상태는 정상이라 접어 둠. 탐색기에선 안 보여도 폴더에 있는 파일이라는 안내(↗로 열림) */}
+      {hiddenItems.length > 0 && (
+        <details className={styles.details}>
+          <summary>{HIDDEN_LABEL} {hiddenItems.length}건 보기</summary>
+          <p className={styles.groupHint}>{HIDDEN_HINT}</p>
+          <ItemList items={hiddenItems} />
         </details>
       )}
     </div>
@@ -203,6 +231,8 @@ interface Props {
   finishedAt: string | null | undefined;
   /** 실패 파일만 다시 추출(확인창은 호출하는 쪽에서) */
   onRetryFailed?: (target: ExtractTarget) => void;
+  /** 원본 폴더에 없는 파일의 옛 행 정리(확인창은 호출하는 쪽에서, 2026-12-09) */
+  onCleanup?: (target: ExtractTarget, files: string[]) => void;
   /** 추출 실행 중이면 버튼 막음 */
   retryDisabled?: boolean;
   /** 위 '선택' 방식에 담긴 파일명 + 목록 체크 핸들러 — 둘 다 있으면 실패·미처리·원본 수정됨 파일에 체크박스(2026-10-29) */
@@ -217,7 +247,7 @@ interface Props {
  * 추출 현황 — "폴더에 N개 있는데 몇 개가 실제로 들어갔고, 안 된 건 무엇이며 왜인지"(2026-10-01 요청).
  * 파일 수와 취합 행 수를 섞어 "260개"처럼 오판하지 않게 둘을 나눠 보여줌. 디버깅용으로도 씀
  */
-const ExtractCoverage = ({ finishedAt, onRetryFailed, retryDisabled, selectedFiles, onPick, onClearSelected, onRunSelected }: Props) => {
+const ExtractCoverage = ({ finishedAt, onRetryFailed, onCleanup, retryDisabled, selectedFiles, onPick, onClearSelected, onRunSelected }: Props) => {
   const { data, isLoading, isFetching, refresh } = useExtractCoverage(true, finishedAt);
   const picked = useMemo(() => new Set(selectedFiles ?? []), [selectedFiles]);
   const pickedCount = selectedFiles?.length ?? 0;
@@ -243,10 +273,12 @@ const ExtractCoverage = ({ finishedAt, onRetryFailed, retryDisabled, selectedFil
         <div className={styles.cards}>
           {data.finance && <SourceCard src={data.finance} target="finance" retryDisabled={retryDisabled}
             picked={picked} onPick={onPick}
-            onRetryFailed={onRetryFailed && (() => onRetryFailed('finance'))} />}
+            onRetryFailed={onRetryFailed && (() => onRetryFailed('finance'))}
+            onCleanup={onCleanup && (() => onCleanup('finance', data.finance!.orphans))} />}
           {data.kpi && <SourceCard src={data.kpi} target="kpi" retryDisabled={retryDisabled}
             picked={picked} onPick={onPick}
-            onRetryFailed={onRetryFailed && (() => onRetryFailed('kpi'))} />}
+            onRetryFailed={onRetryFailed && (() => onRetryFailed('kpi'))}
+            onCleanup={onCleanup && (() => onCleanup('kpi', data.kpi!.orphans))} />}
         </div>
       )}
       {/* 담긴 파일이 있으면 아래에 따라다니는 바 — 스크롤해서 위로 올라갈 필요 없이 여기서 바로 다시 추출 */}

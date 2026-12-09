@@ -1,8 +1,9 @@
 """추출 알림 — 관리자 상단 바 종 아이콘(2026-11-05).
 
-추출 현황(`extract_coverage.coverage`)의 '아직 안 읽음 · 열기 실패 · 원본 수정됨' 파일 수를 **관리자가 정한 일정**에 세어
-`data/extract_alerts.json`에 저장하고, 화면(종 아이콘 배지)은 이 저장값만 읽는다(NAS를 매번 훑지 않음).
-세 항목 합이 0이면 배지가 안 뜨고, 0이 아니면 합계가 뜬다.
+추출 현황(`extract_coverage.coverage`)의 '아직 안 읽음 · 열기 실패 · 원본 수정됨 · 원본 파일 없음' 파일 수를 **관리자가 정한 일정**에 세어
+`data/extract_alerts.json`에 저장하고, 화면(종 아이콘)은 이 저장값만 읽는다(NAS를 매번 훑지 않음).
+네 항목 합이 0이면 점·팝업이 안 뜬다. '원본 파일 없음'(removed, 2026-12-09)은 원본 폴더에서 지워졌거나 이름이 바뀌었는데 옛 행이 남은 파일 —
+선택·실패 재추출로는 안 지워지고 "!" 코드 불일치로 계속 보이는 원인이라, 관리자가 추출 현황의 '삭제된 파일 정리'로 지우게 알림.
 
 - **일정은 관리자가 화면(관리자 기능 > 알림 탭)에서 바꿈** — `data/extract_alerts_settings.json`. 세 가지를 따로 정한다:
   · `enabled` 사용 여부
@@ -49,7 +50,7 @@ _lock = threading.Lock()
 _settings_lock = threading.Lock()
 _started = False
 
-_KINDS = ("pending", "failed", "modified")   # 아직 안 읽음 / 열기 실패 / 원본 수정됨
+_KINDS = ("pending", "failed", "modified", "removed")   # 아직 안 읽음 / 열기 실패 / 원본 수정됨 / 원본 파일 없음
 
 
 def _empty() -> dict:
@@ -66,6 +67,10 @@ def read() -> dict:
         if isinstance(data, dict):
             base = _empty()
             base.update({k: data[k] for k in base if k in data})
+            # 옛 저장값(항목이 3개일 때 만든 파일)에는 removed가 없음 — 0으로 채워 읽는 쪽이 키 유무를 신경 쓰지 않게
+            for part in ("finance", "kpi"):
+                if isinstance(base.get(part), dict):
+                    base[part] = {**{k: 0 for k in _KINDS}, **base[part]}
             return base
     except (OSError, ValueError):
         pass
@@ -83,11 +88,13 @@ def _counts(cov: dict, key: str) -> dict:
     part = cov.get(key) or {}
     c = part.get("counts") or {}
     return {"pending": int(c.get("pending", 0)), "failed": int(c.get("failed", 0)),
-            "modified": int(part.get("modified_count", 0))}
+            "modified": int(part.get("modified_count", 0)),
+            # 결과 엑셀엔 있는데 원본 폴더엔 없는 파일(extract_coverage의 orphans)
+            "removed": len(part.get("orphans") or [])}
 
 
 def check_now() -> dict:
-    """추출 현황을 NAS에서 새로 훑어 세 항목을 세고 저장. 접근 실패면 직전 숫자를 두고 시도 시각·이유만 기록"""
+    """추출 현황을 NAS에서 새로 훑어 네 항목을 세고 저장. 접근 실패면 직전 숫자를 두고 시도 시각·이유만 기록"""
     import extract_coverage
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with _lock:

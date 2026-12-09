@@ -62,8 +62,8 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/performance/views` | 전환 가능한 뷰 — `{actual:{available,base}, plan27:{available,sheet,year}}` (계획 시트가 없으면 `plan27.available=false`) |
-| GET | `/api/performance/summary` | 집계 — 기준월(`base`)·합계·파트별·월별·원가 구성·진행률 등 (필터 `part`·`team`). **`?view=plan27`이면 계획 전용 응답**(`total.y26/y27/rate`·`by_part.rev26/rev27/…`(+`rev_per_head·profit_per_head·mgmt_per_head` = 27 계획 ÷ 현재 인원, 인원 없음·팀 필터로 여러 팀에 걸친 파트는 null)·`monthly`=계획 분배, `base`·누계·달성률 없음). `/data`·`/options`·`/data/export`도 `view`를 받음, `/insights`는 plan27에서 400·`/summary/breakdown`은 `available:false` |
+| GET | `/api/performance/views` | 전환 가능한 뷰 — `{actual:{available,base}, plan27:{available,sheet,year}}` (계획 시트가 없으면 `plan27.available=false`). **2027 계획 뷰는 관리자만(2026-12-07)** — 일반 사용자·미로그인에겐 `plan27={available:false,sheet:null,year:null}`(계획 시트도 안 읽음) |
+| GET | `/api/performance/summary` | 집계 — 기준월(`base`)·합계·파트별·월별·원가 구성·진행률 등 (필터 `part`·`team`). **`?view=plan27`이면 계획 전용 응답**(`total.y26/y27/rate`·`by_part.rev26/rev27/…`(+`rev_per_head·profit_per_head·mgmt_per_head` = 27 계획 ÷ 현재 인원, 인원 없음·팀 필터로 여러 팀에 걸친 파트는 null)·`monthly`=계획 분배, `base`·누계·달성률 없음). `/data`·`/options`·`/data/export`도 `view`를 받음, `/insights`는 plan27에서 400·`/summary/breakdown`은 `available:false`. **`view=plan27`은 이 블루프린트의 모든 경로에서 관리자만 — 일반 사용자는 403 `{ok:false,error}`**(`performance._plan_view_admin_only`) |
 | GET | `/api/performance/summary/breakdown` | 차트 막대 하나의 산출 근거(`chart`·`series`·`key`) |
 | GET | `/api/performance/options` | 팀·파트·담당자 옵션 |
 | GET | `/api/performance/data` | 프로젝트 상세(프로젝트당 1행, 서버 페이지). 필터 `part`·`team`·`progress`·열 필터 `cf`(JSON) |
@@ -88,14 +88,14 @@
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/extract/run` | **관리자** 추출 시작 `{targets, mode: incremental/selected/reset/failed, files?}` |
+| POST | `/api/extract/run` | **관리자** 추출 시작 `{targets, mode: incremental/selected/reset/failed/cleanup, files?}` — `cleanup`(2026-12-09)은 **PPT를 열지 않고** 원본 폴더에 없는 파일(지워졌거나 이름이 바뀜)의 취합 행·처리이력만 지움. 선택·실패 재추출은 이 정리를 안 하므로 따로 둠. 스크립트의 안전장치(폴더 목록이 비었거나 읽기 오류, 행의 절반 넘게 지워질 때는 건너뜀)와 실행 시작 때 `data/backup` 복사는 그대로 |
 | GET | `/api/extract/status` | 추출 진행 상태 |
 | POST | `/api/extract/cancel` | **관리자** 진행 중 추출 중지 |
-| GET | `/api/extract/coverage` | **관리자** 추출 현황(원본 폴더 파일 수 vs 추출된 것, 안 된 이유) |
+| GET | `/api/extract/coverage` | **관리자** 추출 현황(원본 폴더 파일 수 vs 추출된 것, 안 된 이유). 카드마다 `orphans`(결과 엑셀엔 있는데 폴더엔 없는 파일 — `cleanup`으로 정리), 항목마다 `hidden`·카드마다 `hidden_count`(숨김·시스템 속성 파일 — 탐색기에서 안 보일 수 있음, 상태와 별개 표시, 2026-12-09) |
 | POST | `/api/extract/open-file` | **관리자** 추출 현황 목록의 원본 열기 |
-| GET | `/api/notifications` | **관리자** 상단 바 알림 종 — 관리자가 정한 일정(기본 매일 08:00 한 번, `extract_alerts.py`)에 센 추출 현황 `{checked_at, last_attempt, last_error, finance:{pending,failed,modified}, kpi:{…}, total, settings, slots, next_check}`(아직 안 읽음·열기 실패·원본 수정됨 파일 수, 합계 0이면 배지 없음). `settings`=아래 일정, `slots`=하루 확인 시각 목록("HH:MM" — 서버가 정해진 시각이면 그대로·일정 간격이면 시간대 안 간격마다로 풀어 줌), `next_check`=서버가 계산한 다음 확인 시각(끔이면 null). 저장된 값만 돌려줌(NAS를 안 훑음) |
+| GET | `/api/notifications` | **관리자** 상단 바 알림 종 — 관리자가 정한 일정(기본 매일 08:00 한 번, `extract_alerts.py`)에 센 추출 현황 `{checked_at, last_attempt, last_error, finance:{pending,failed,modified}, kpi:{…}, total, settings, slots, next_check}`(아직 안 읽음·열기 실패·원본 수정됨·**원본 파일 없음**(`removed`, 2026-12-09 — 옛 저장값엔 없어도 0으로 읽음) 파일 수, 합계 0이면 알림 없음). `settings`=아래 일정, `slots`=하루 확인 시각 목록("HH:MM" — 서버가 정해진 시각이면 그대로·일정 간격이면 시간대 안 간격마다로 풀어 줌), `next_check`=서버가 계산한 다음 확인 시각(끔이면 null). 저장된 값만 돌려줌(NAS를 안 훑음) |
 | PUT | `/api/settings/notifications` | **관리자** 확인 일정 — `{enabled: bool, days: [0~6 (월=0)], mode: "times"|"interval", times: ["HH:MM"…1~6개], interval_minutes: 30/60/120/180/240/360/480/720, window_start: "HH:MM", window_end: "HH:MM"(시작<끝)}` — 바꾼 항목만 보내면 나머지 유지, 잘못된 값은 400 `{ok:false,error}`. 응답은 위 조회와 같은 모양. 예전 `{frequency,time,interval_hours}`는 파일에 남아 있어도 읽을 때 새 모양으로 바꿈 |
-| GET | `/api/data-health` | 데이터 이상 배지(KPI↔재무 코드 충돌·완료 보고 이상 등) |
+| GET | `/api/data-health` | 데이터 이상 배지(KPI↔재무 코드 충돌·완료 보고 이상 등). `rows`·`finished_anomalies` 항목의 `missing: true`(2026-12-09) = 그 파일이 원본 폴더에 이미 없음(삭제·이름 변경)이라 옛 행 때문에 걸린 것 — 관리자가 추출 현황에서 "삭제된 파일 정리". 폴더를 못 읽으면 항상 false |
 | POST | `/api/data-health/ack` | `{file, done}` "수정 완료" 표시(로그인한 누구나) |
 | POST | `/api/data-health/exception` | **관리자** `{files, done}` 데이터 이상 예외 처리/해제 — 예외 처리한 파일의 이상은 `/api/data-health`의 `rows`·`conflicts`·`finished_anomalies`·`count`에서 빠지고 관리자 응답 `excepted`에만 남음. 이상의 내용이 바뀌면 자동 해제. 지금 이상이 없는 파일은 400 |
 | POST | `/api/extract-requests/check` · `/api/extract-requests` | 업데이트(재추출) 요청 확인 / 남기기(로그인한 누구나) |

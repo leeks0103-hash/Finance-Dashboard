@@ -142,7 +142,17 @@ def _collect_health():
     # 코드 자체가 '생성 예정'류(아직 미발급)인 충돌은 서로 다른 프로젝트가 같은 문구를 쓴 것뿐 — 오류 아님, 관리자에게만(2026-10-19)
     for c in conflicts:
         c["pending"] = _all_pending_code([c["code"]])
-    return rows, conflicts, _read_finished_report_anomalies(fin_df), read_failures
+    anomalies = _read_finished_report_anomalies(fin_df)
+    # 원본 폴더에 이미 없는 파일(지워졌거나 이름이 바뀜)의 옛 행 때문에 걸린 항목 — "!" 목록에 그렇게 알려 줌(2026-12-09).
+    # 선택·실패 재추출은 삭제된 파일 정리를 안 해서 몇 번을 다시 추출해도 안 사라지고, 관리자가 "삭제된 파일 정리"로 지움.
+    # 폴더 목록은 위 코드충돌 거르기가 이미 부르는 5분 캐시라 NAS 조회가 늘지 않음. 폴더에 못 가면(None) 표시 안 함
+    from extract_coverage import source_filenames
+    current = source_filenames()
+    for r in rows:
+        r["missing"] = current is not None and r["file"] not in current
+    for a in anomalies:
+        a["missing"] = current is not None and a["filename"] not in current
+    return rows, conflicts, anomalies, read_failures
 
 
 @app.route("/api/data-health")
@@ -568,7 +578,8 @@ _EXTRACT_SCRIPTS = {
     "finance": "extract_financial_ppt.py",
     "kpi":     "extract_kpi_ppt.py",
 }
-_EXTRACT_MODES = {"incremental", "force", "reset", "failed", "selected"}
+# cleanup = 삭제된 파일 정리(2026-12-09) — PPT는 안 열고 원본 폴더에 없는 파일의 행만 지움. 선택·실패 재추출은 정리를 안 해서 따로 둠
+_EXTRACT_MODES = {"incremental", "force", "reset", "failed", "selected", "cleanup"}
 _SELECTED_MAX = 300  # mode=selected 한 번에 고를 수 있는 파일 수
 # 추출 스크립트 한 번(재무 또는 KPI)의 제한 시간 — 전체(264개)·초기화 추출이 30분을 넘겨 중단됐음(2026-11-06) → 60분.
 # ⚠️ 시간 초과로 kill되면 스크립트의 finally(저장)가 안 돌아 그 실행에서 읽은 결과가 통째로 사라짐
@@ -610,6 +621,7 @@ def _run_extract_script(name: str, mode: str, only_list: "str | None" = None) ->
         env["EXTRACT_ONLY_LIST"] = only_list
     # mode=selected: 고른 파일은 그 파일 이름으로 남은 기존 행을 지우고 새로 넣음(덮어쓰기) — 열기 실패한 파일은 안 지움(2026-10-19)
     env["EXTRACT_REPLACE_FILE_ROWS"] = "1" if mode == "selected" else "0"
+    env["EXTRACT_CLEANUP_ONLY"] = "1" if mode == "cleanup" else "0"
 
     proc = subprocess.Popen(
         [python, str(script)],

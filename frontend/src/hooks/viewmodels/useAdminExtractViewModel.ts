@@ -7,7 +7,8 @@ export const EXTRACT_TARGET_LABEL: Record<ExtractTarget, string> = { finance: '�
 
 /** 방식 선택 버튼에 나오는 것만 — 'failed'(실패 파일만)는 추출 현황 카드의 버튼으로 따로 실행 */
 /** 'force'(전체)는 버튼째 주석 처리(2026-10-20) — 다시 쓰려면 아래 Exclude에서 빼고 EXTRACT_MODE_INFO 주석 해제 */
-export type PickMode = Exclude<ExtractMode, 'failed' | 'force'>;
+/** 'cleanup'(삭제된 파일 정리)도 추출 현황 카드의 버튼으로 따로 실행 */
+export type PickMode = Exclude<ExtractMode, 'failed' | 'force' | 'cleanup'>;
 /** 지금 안 쓰는 방식 — 버튼은 보이되 못 누름. 다시 쓰려면 여기서 빼기 (2026-10-19엔 'force'가 여기 있었음) */
 export const DISABLED_MODES: ReadonlySet<PickMode> = new Set<PickMode>();
 export const EXTRACT_MODE_INFO: Record<PickMode, { label: string; desc: string }> = {
@@ -29,6 +30,20 @@ export const EXTRACT_MODE_INFO: Record<PickMode, { label: string; desc: string }
   },
 };
 export const PICK_MODES = Object.keys(EXTRACT_MODE_INFO) as PickMode[];
+
+/** 진행·완료 문구에 붙일 작업 이름 — 방식 선택 줄(기본 '증분')은 버튼으로 시작한 작업(실패 재추출·삭제된 파일 정리)과 무관해서,
+ *  정리를 눌렀는데 "증분이 돈다"로 보였음(2026-12-09). 서버가 알려 주는 실제 mode로 표시 */
+const JOB_LABEL: Record<ExtractMode, string> = {
+  incremental: '증분 추출', force: '전체 추출', reset: '초기화 추출', selected: '선택 추출',
+  failed: '실패 파일 다시 추출', cleanup: '삭제된 파일 정리',
+};
+export const jobLabel = (mode: ExtractMode | null | undefined): string => (mode ? JOB_LABEL[mode] : '') || '추출';
+
+/** 삭제된 파일 정리 결과 한 줄 — 서버 메시지(스크립트 출력)에서 "삭제된 파일 정리: 취합 시트 N행 제거"만 뽑아 대상별로 이어 붙임 */
+export const cleanupSummary = (message: string | undefined): string => {
+  const parts = [...(message ?? '').matchAll(/삭제된 파일 정리: ([^\n(]*)/g)].map(m => m[1].trim()).filter(Boolean);
+  return parts.join(' / ');
+};
 
 /**
  * 관리자 페이지 > PPT 추출(2026-10-23 모달에서 페이지로) — 대상·방식·선택 파일 상태와 실행/중지/실패 재시도 핸들러.
@@ -124,11 +139,27 @@ export const useAdminExtractViewModel = (extractJob: ReturnType<typeof useExtrac
     if (ok) extractJob.run({ targets: [target], mode: 'failed' });
   };
 
+  // 추출 현황 카드의 "삭제된 파일 N건 정리" — 원본 폴더에 없는 파일(지워졌거나 이름이 바뀜)의 옛 행을 지움(2026-12-09).
+  // 선택·실패 재추출은 이 정리를 안 해서, 몇 번을 다시 추출해도 남아 "!" 코드 불일치로 계속 보였음. PPT는 열지 않고 목록만 읽음.
+  // 서버는 폴더 목록을 못 읽었거나 지울 게 지나치게 많으면(절반 넘게) 안전을 위해 건너뜀 — 그땐 결과 메시지에 "[정리 건너뜀]"이 보임
+  const cleanupDeleted = async (target: ExtractTarget, files: string[]) => {
+    if (locked || files.length === 0) return;
+    const shown = files.slice(0, 8).map(f => `· ${f}`).join('\n');
+    const more = files.length > 8 ? `\n· 외 ${files.length - 8}개` : '';
+    const ok = await confirmDialog(
+      `${EXTRACT_TARGET_LABEL[target]} 데이터에서 원본 폴더에 없는 파일 ${files.length}개의 행을 지웁니다.\n\n${shown}${more}\n\n`
+      + '파일이 지워졌거나 이름이 바뀐 것이라 대시보드에 옛 숫자만 남아 있는 상태입니다. PPT는 열지 않고, 다른 파일은 건드리지 않습니다. '
+      + '이름이 바뀐 거라면 새 이름의 파일은 따로 추출돼야 숫자가 들어옵니다. 지운 행은 되돌릴 수 없지만 결과 엑셀은 실행 직전에 data/backup에 복사됩니다.',
+      { title: '삭제된 파일 정리', confirmText: '정리', cancelText: '취소', danger: true },
+    );
+    if (ok) extractJob.run({ targets: [target], mode: 'cleanup' });
+  };
+
   return {
     targets, toggleTarget,
     mode, setMode,
     selectedFiles, setSelectedFiles,
     locked,
-    run, runSelected, pickFromCoverage, cancel, retryFailed,
+    run, runSelected, pickFromCoverage, cancel, retryFailed, cleanupDeleted,
   };
 };

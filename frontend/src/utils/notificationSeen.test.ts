@@ -8,7 +8,18 @@ describe('notificationSeen — 메일함처럼 확인하면 꺼지고 새로 늘
   it('flattenCounts: 재무·KPI 항목별로 풀고 없는 값은 0', () => {
     expect(flattenCounts({ pending: 3 }, undefined)).toEqual({
       'finance.pending': 3, 'kpi.pending': 0, 'finance.failed': 0, 'kpi.failed': 0, 'finance.modified': 0, 'kpi.modified': 0,
+      'finance.removed': 0, 'kpi.removed': 0,
     });
+  });
+
+  it('원본 파일 없음(removed)이 새로 생기면 새 알림 — 다른 항목이 0이어도(2026-12-09)', () => {
+    const seen = counts();
+    expect(hasUnseen(flattenCounts({ removed: 1 }, undefined), seen)).toBe(true);
+    // 확인한 그대로면 꺼짐, 정리해서 줄었다가 다시 생기면 새로 켜짐
+    const seen1 = flattenCounts({ removed: 1 }, undefined);
+    expect(hasUnseen(flattenCounts({ removed: 1 }, undefined), seen1)).toBe(false);
+    const lowered = lowerSeen(flattenCounts({}, undefined), seen1)!;
+    expect(hasUnseen(flattenCounts({ removed: 1 }, undefined), lowered)).toBe(true);
   });
 
   it('한 번도 확인 안 했으면(seen 없음) 0이 아닌 항목이 있을 때만 새 알림', () => {

@@ -35,6 +35,10 @@ RETRY_MODE = "--retry" in sys.argv or bool(ONLY_LIST)
 # EXTRACT_REPLACE_FILE_ROWS=1: 대시보드 "선택한 파일만 다시 추출" — 열기에 성공한 파일은 그 파일 이름으로 남은 기존 행을
 # 지우고 새로 넣음(덮어쓰기). PPT에서 지운 행·바뀐 코드의 옛 행·지운 비고까지 깨끗이 반영. 열기 실패면 안 지움(2026-10-19)
 REPLACE_FILE_ROWS = os.environ.get("EXTRACT_REPLACE_FILE_ROWS", "0") == "1"
+# EXTRACT_CLEANUP_ONLY=1: 대시보드 "삭제된 파일 정리" — PPT는 열지 않고, 원본 폴더에 없는 파일의 행·처리이력만 지우고 끝냄.
+# 선택·실패 재추출(부분 실행)은 정리 단계를 건너뛰어서, 이름이 바뀌거나 지워진 파일의 옛 행이 안 사라지던 것의 관리자용 해결책(2026-12-09).
+# cleanup_deleted_files의 안전장치(폴더 읽기 오류·0개·절반 넘게 삭제 후보)는 그대로 적용
+CLEANUP_ONLY = os.environ.get("EXTRACT_CLEANUP_ONLY", "0") == "1"
 
 # 출력 엑셀: 프로젝트 data/ 폴더로 저장
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1040,6 +1044,12 @@ def main():
     history_ws = get_or_create_sheet(wb, HISTORY_SHEET, HISTORY_HEADERS)
     conflict_ws = get_or_create_sheet(wb, CONFLICT_SHEET, CONFLICT_HEADERS)
     apply_sheet_layout(data_ws)
+
+    if CLEANUP_ONLY:
+        removed = cleanup_deleted_files(data_ws, history_ws, BASE_DIR)
+        wb.save(TARGET_EXCEL)
+        log(f"[완료] 삭제된 파일 정리: 취합 시트 {removed}행 제거 (PPT는 열지 않음)")
+        return 0
 
     # 소스 폴더에 없는 파일 데이터 자동 정리 (파일 삭제 시 엑셀에도 반영)
     if not RETRY_MODE:

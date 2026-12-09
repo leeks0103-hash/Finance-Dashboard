@@ -126,29 +126,46 @@ def _parse_ts(s: str) -> datetime | None:
     return None
 
 
-def _file_mtimes(file_paths: list[str]) -> dict[str, datetime]:
-    """파일명 → 원본 PPT 수정 시각(같은 이름이 여러 곳이면 가장 늦은 것). 파일의 수정 시각만 읽음 —
-    폴더 날짜는 안 봄(폴더는 파일이 오가면 계속 바뀌어 수정 여부와 무관, 2026-10-27). 못 읽는 파일은 건너뜀"""
-    out: dict[str, datetime] = {}
+_ATTR_HIDDEN = 0x2    # FILE_ATTRIBUTE_HIDDEN
+_ATTR_SYSTEM = 0x4    # FILE_ATTRIBUTE_SYSTEM
+
+
+def _file_stats(file_paths: list[str]) -> tuple[dict[str, datetime], set[str]]:
+    """(파일명 → 원본 PPT 수정 시각, 숨김·시스템 속성이 붙은 파일명). 한 번의 stat으로 둘 다 읽음(NAS라 stat 수를 안 늘림).
+    수정 시각은 같은 이름이 여러 곳이면 가장 늦은 것. 폴더 날짜는 안 봄(폴더는 파일이 오가면 계속 바뀌어 수정 여부와 무관, 2026-10-27).
+    숨김·시스템 속성(2026-12-09): 탐색기에서 안 보이고 "숨긴 항목 표시"로도 안 보일 수 있는데 대시보드엔 반영되는 파일이 실제로 있어서
+    (교육부 제안 파일) '파일이 없다'로 오해하던 것 — 추출 현황에 따로 표시. 못 읽는 파일은 건너뜀"""
+    mtimes: dict[str, datetime] = {}
+    hidden: set[str] = set()
     for p in file_paths:
         try:
-            m = datetime.fromtimestamp(os.stat(p).st_mtime)
+            st = os.stat(p)
+            m = datetime.fromtimestamp(st.st_mtime)
         except OSError:
             continue
         name = os.path.basename(p)
-        if name not in out or m > out[name]:
-            out[name] = m
-    return out
+        if name not in mtimes or m > mtimes[name]:
+            mtimes[name] = m
+        if getattr(st, "st_file_attributes", 0) & (_ATTR_HIDDEN | _ATTR_SYSTEM):
+            hidden.add(name)
+    return mtimes, hidden
 
 
-def _source_coverage(key: str, folder_files: list[str], mtimes: dict[str, datetime] | None = None) -> dict:
+def _file_mtimes(file_paths: list[str]) -> dict[str, datetime]:
+    """파일명 → 원본 PPT 수정 시각 — `_file_stats`의 앞부분"""
+    return _file_stats(file_paths)[0]
+
+
+def _source_coverage(key: str, folder_files: list[str], mtimes: dict[str, datetime] | None = None,
+                     hidden: "set[str] | None" = None) -> dict:
     """mtimes(파일명 → 원본 수정 시각)가 있으면 '마지막 추출 뒤에 수정된 파일'(modified)도 표시 —
-    상태(extracted 등)와 별개의 표시라 counts엔 안 넣고 modified_count로 따로 셈"""
+    상태(extracted 등)와 별개의 표시라 counts엔 안 넣고 modified_count로 따로 셈.
+    hidden(숨김·시스템 속성 파일명)이 있으면 항목마다 `hidden` 표시 — 이것도 상태와 별개(hidden_count)"""
     cfg = SOURCES[key]
     result = {
         "label": cfg["label"], "excel_ok": True, "folder_files": len(folder_files),
         "counts": {"extracted": 0, "merged": 0, "no_table": 0, "failed": 0, "pending": 0}, "rows_total": 0,
-        "duplicate_names": 0, "orphans": [], "items": [], "modified_count": 0,
+        "duplicate_names": 0, "orphans": [], "items": [], "modified_count": 0, "hidden_count": 0,
     }
     hist = read_sheet_cached(cfg["excel"], cfg["history_sheet"]) if os.path.exists(cfg["excel"]) else None
     data = read_sheet_cached(cfg["excel"], cfg["data_sheet"]) if os.path.exists(cfg["excel"]) else None
@@ -205,7 +222,11 @@ def _source_coverage(key: str, folder_files: list[str], mtimes: dict[str, dateti
             if processed and mtimes[name] > processed:
                 modified, modified_at = True, mtimes[name].strftime("%Y-%m-%d %H:%M:%S")
                 result["modified_count"] += 1
+        is_hidden = bool(hidden) and name in hidden
+        if is_hidden:
+            result["hidden_count"] += 1
         result["items"].append({"file": name, "status": status, "rows": rows, "reason": reason,
+                                "hidden": is_hidden,
                                 # 원본 처리 메시지(오류 코드 등) — 실패일 때만, 화면엔 마우스 올렸을 때만
                                 "detail": h["message"] if status == "failed" else "",
                                 "at": h["at"] if h else "",
@@ -244,13 +265,13 @@ def coverage(force: bool = False) -> dict:
     kpi_paths = _list_kpi_files(root)
     finance_files = [os.path.basename(p) for p in finance_paths]
     kpi_files = [os.path.basename(p) for p in kpi_paths]
-    mtimes = _file_mtimes(list(dict.fromkeys(finance_paths + kpi_paths)))   # 재무·KPI가 겹치는 파일은 한 번만
+    mtimes, hidden = _file_stats(list(dict.fromkeys(finance_paths + kpi_paths)))   # 재무·KPI가 겹치는 파일은 한 번만
     data = {
         "ok": True,
         "folder": root,
         "scanned_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "finance": _source_coverage("finance", finance_files, mtimes),
-        "kpi": _source_coverage("kpi", kpi_files, mtimes),
+        "finance": _source_coverage("finance", finance_files, mtimes, hidden),
+        "kpi": _source_coverage("kpi", kpi_files, mtimes, hidden),
     }
     logger.info("추출 현황 계산 %.1f초 (재무 %d개 · KPI %d개)", time.time() - t0, len(finance_files), len(kpi_files))
     with _cache_lock:

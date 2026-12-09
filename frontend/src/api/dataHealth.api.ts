@@ -6,6 +6,8 @@ export interface DataHealthRow {
   kpi_codes: string[];
   /** 한쪽 코드가 아직 '생성 예정'류 — 오류 아님, 관리자 응답에만 들어옴 */
   pending?: boolean;
+  /** 원본 폴더에 이 파일이 이미 없음(삭제·이름 변경) — 옛 행이 남아서 걸린 것. 관리자가 추출 현황에서 '삭제된 파일 정리'(2026-12-09) */
+  missing?: boolean;
 }
 
 /**
@@ -36,6 +38,8 @@ export interface DataHealthFinishedAnomaly {
   project_code: string;
   part:         string;
   filename:     string;
+  /** 원본 폴더에 이 파일이 이미 없음(삭제·이름 변경) */
+  missing?:     boolean;
   /** 채워져 있으면 안 되는데 값이 들어간 필드들 */
   fields: { label: string; value: number }[];
 }

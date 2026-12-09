@@ -15,10 +15,12 @@ def _tmp_store(monkeypatch, tmp_path):
     monkeypatch.setattr(ea, "_SETTINGS_PATH", tmp_path / "extract_alerts_settings.json")
 
 
-def _cov(f=(0, 0, 0), k=(0, 0, 0)):
-    def part(t):
-        return {"counts": {"pending": t[0], "failed": t[1], "extracted": 5}, "modified_count": t[2]}
-    return {"ok": True, "finance": part(f), "kpi": part(k)}
+def _cov(f=(0, 0, 0), k=(0, 0, 0), removed=(0, 0)):
+    """removed = (재무, KPI)의 원본 폴더에 없는 파일 수(extract_coverage의 orphans)"""
+    def part(t, n):
+        return {"counts": {"pending": t[0], "failed": t[1], "extracted": 5}, "modified_count": t[2],
+                "orphans": [f"gone{i}.pptx" for i in range(n)]}
+    return {"ok": True, "finance": part(f, removed[0]), "kpi": part(k, removed[1])}
 
 
 def _t(s):
@@ -33,13 +35,31 @@ def _cfg(**kw):
 
 # ── 세기·저장 ──────────────────────────────────────────────────────────────
 
-def test_counts_three_kinds_and_total(monkeypatch):
-    monkeypatch.setattr(ec, "coverage", lambda force=False: _cov(f=(1, 2, 3), k=(0, 1, 4)))
+def test_counts_four_kinds_and_total(monkeypatch):
+    monkeypatch.setattr(ec, "coverage", lambda force=False: _cov(f=(1, 2, 3), k=(0, 1, 4), removed=(2, 3)))
     res = ea.check_now()
-    assert res["finance"] == {"pending": 1, "failed": 2, "modified": 3}
-    assert res["kpi"] == {"pending": 0, "failed": 1, "modified": 4}
-    assert res["total"] == 11 and res["checked_at"] and res["last_error"] is None
-    assert ea.read()["total"] == 11     # 저장됨
+    assert res["finance"] == {"pending": 1, "failed": 2, "modified": 3, "removed": 2}
+    assert res["kpi"] == {"pending": 0, "failed": 1, "modified": 4, "removed": 3}
+    assert res["total"] == 16 and res["checked_at"] and res["last_error"] is None
+    assert ea.read()["total"] == 16     # 저장됨
+
+
+def test_removed_alone_raises_the_alert(monkeypatch):
+    """원본에서 없어진 파일만 있어도 알림이 켜져야 함 — 교통대 건처럼 다른 항목은 0인데 옛 행만 남은 경우(2026-12-09)"""
+    monkeypatch.setattr(ec, "coverage", lambda force=False: _cov(removed=(1, 0)))
+    res = ea.check_now()
+    assert res["finance"]["removed"] == 1 and res["kpi"]["removed"] == 0
+    assert res["total"] == 1
+
+
+def test_old_saved_file_without_removed_reads_as_zero():
+    """항목이 3개일 때 저장된 파일 — removed 키가 없어도 0으로 읽혀 화면이 키 유무를 신경 쓰지 않음"""
+    ea._PATH.write_text('{"checked_at": "2026-12-08 08:00:00", "last_attempt": "2026-12-08 08:00:00", "last_error": null, '
+                        '"finance": {"pending": 1, "failed": 0, "modified": 2}, '
+                        '"kpi": {"pending": 0, "failed": 0, "modified": 0}, "total": 3}', encoding="utf-8")
+    got = ea.read()
+    assert got["finance"] == {"pending": 1, "failed": 0, "modified": 2, "removed": 0}
+    assert got["kpi"]["removed"] == 0 and got["total"] == 3
 
 
 def test_zero_when_all_clear(monkeypatch):

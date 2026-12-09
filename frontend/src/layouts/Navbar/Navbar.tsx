@@ -61,6 +61,9 @@ const GearIcon = () => (
   </svg>
 );
 
+/** 원본 폴더에 이 파일이 이미 없는 항목(지워졌거나 이름이 바뀜) — 옛 행이 남아서 걸린 것이라 PPT를 고칠 게 없음(2026-12-09) */
+const MISSING_NOTICE = '⚠ 원본 폴더에 이 파일이 없습니다(삭제·이름 변경) — 예전 데이터가 남아 걸린 항목입니다. 관리자가 추출 현황에서 "삭제된 파일 정리"를 하면 사라집니다.';
+
 const Navbar = () => {
   const { theme, toggle: toggleTheme } = useTheme();
   const { showRawValues, toggleRawValues, showFinCompare, toggleFinCompare } = useUiStore();
@@ -274,6 +277,7 @@ const Navbar = () => {
                               <HealthAckButton ack={healthAcks[row.file]} onToggle={done => healthAck.toggle(row.file, done)} />
                               {adminAuthed && <HealthExceptionButton files={[row.file]} />}
                             </div>
+                            {row.missing && <div className={styles.healthMissing}>{MISSING_NOTICE}</div>}
                             <div className={styles.healthCodes}>
                               <span>재무 : {row.finance_codes.join(', ') || '-'}</span>
                               <span>KPI : {row.kpi_codes.join(', ') || '-'}</span>
@@ -299,6 +303,7 @@ const Navbar = () => {
                               <HealthAckButton ack={healthAcks[a.filename]} onToggle={done => healthAck.toggle(a.filename, done)} />
                               {adminAuthed && <HealthExceptionButton files={[a.filename]} />}
                             </div>
+                            {a.missing && <div className={styles.healthMissing}>{MISSING_NOTICE}</div>}
                             <div className={styles.healthCodes}>
                               <span>{a.part} · <CopyText text={a.project_code} /></span>
                               <span className={styles.healthFields}>

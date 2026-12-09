@@ -7,9 +7,9 @@
 /** 항목별 건수 — 키는 "finance.pending"·"kpi.failed" 꼴 */
 export type SeenCounts = Record<string, number>;
 
-interface AlertCountsLike { pending?: number; failed?: number; modified?: number }
+interface AlertCountsLike { pending?: number; failed?: number; modified?: number; removed?: number }
 
-const FIELDS = ['pending', 'failed', 'modified'] as const;
+const FIELDS = ['pending', 'failed', 'modified', 'removed'] as const;
 
 /** 서버가 센 재무·KPI 건수를 항목별 한 줄 기록으로 — 없는 값은 0 */
 export const flattenCounts = (finance?: AlertCountsLike, kpi?: AlertCountsLike): SeenCounts => {

@@ -47,6 +47,19 @@ describe('useNotificationViewModel', () => {
     expect(result.current.summaryLines).toEqual(['재무: 아직 안 읽음 1 · 원본 수정됨 2', 'KPI: 열기 실패 4']);
   });
 
+  it('원본 파일 없음(삭제·이름 변경)도 항목으로 나오고, 그것만 있어도 새 알림(2026-12-09)', () => {
+    data = { ...base, total: 3, finance: { pending: 0, failed: 0, modified: 0, removed: 1 }, kpi: { pending: 0, failed: 0, modified: 0, removed: 2 } };
+    const { result } = renderHook(() => useNotificationViewModel());
+    expect(result.current.unread).toBe(true);
+    expect(result.current.summaryLines).toEqual(['재무: 원본 파일 없음 1', 'KPI: 원본 파일 없음 2']);
+  });
+
+  it('옛 서버·옛 저장값처럼 removed가 없어도 0으로 처리', () => {
+    data = { ...base, total: 1, finance: { pending: 1, failed: 0, modified: 0 } };
+    const { result } = renderHook(() => useNotificationViewModel());
+    expect(result.current.groups[0].items).toEqual([{ label: '아직 안 읽음', count: 1 }]);
+  });
+
   it('확인(markSeen)하면 점이 꺼지고, 숫자가 남아 있어도 다시 안 켜짐', () => {
     data = { ...base, total: 263, finance: { pending: 263, failed: 0, modified: 0 } };
     const { result, rerender } = renderHook(() => useNotificationViewModel());

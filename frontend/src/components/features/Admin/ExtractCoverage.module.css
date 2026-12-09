@@ -197,6 +197,29 @@
 .pill_failed  { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .pill_pending { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
 .pill_modified { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+/* 숨김·시스템 속성 파일 — 문제는 아니라 경고색이 아닌 브랜드색 */
+.pill_hidden { background: color-mix(in srgb, var(--brand-mid) 12%, transparent); color: var(--brand); }
+
+/* 원본 폴더에 없는 파일의 옛 행 — 접지 않고 위험색 테두리로 눈에 띄게(2026-12-09) */
+.orphanBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+.orphanHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+.orphanHead .retryBtn { margin-left: auto; }
 .file {
   color: var(--text-primary);
   word-break: break-all;

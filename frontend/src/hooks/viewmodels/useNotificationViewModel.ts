@@ -15,7 +15,7 @@ export interface NotificationGroup {
 }
 
 export interface NotificationViewModel {
-  /** 세 항목 합계 — 0이면 알릴 게 없음(점도 팝업도 없음) */
+  /** 네 항목 합계 — 0이면 알릴 게 없음(점도 팝업도 없음) */
   total: number;
   /** 새로 확인할 게 있는지 — 종의 빨간 점·알림 팝업. 메일함처럼 종을 열어 확인하면 꺼지고, 확인한 뒤 건수가 늘 때만 다시 켜짐 */
   unread: boolean;
@@ -39,6 +39,7 @@ const LABELS: Array<[keyof ExtractAlertCounts, string]> = [
   ['pending', '아직 안 읽음'],
   ['failed', '열기 실패'],
   ['modified', '원본 수정됨'],
+  ['removed', '원본 파일 없음'],
 ];
 
 const toGroup = (key: 'finance' | 'kpi', label: string, c: ExtractAlertCounts | undefined): NotificationGroup => ({

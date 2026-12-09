@@ -38,6 +38,9 @@ RETRY_MODE = "--retry" in _sys.argv or bool(ONLY_LIST)
 # EXTRACT_REPLACE_FILE_ROWS=1: 대시보드 "선택한 파일만 다시 추출" — 처리에 성공한 파일은 그 파일 이름의 기존 행을 지우고
 # 새로 넣음(덮어쓰기, KPI 표가 없어졌으면 행도 없어짐). 처리 실패면 안 지움(2026-10-19)
 REPLACE_FILE_ROWS = _os_boot.environ.get("EXTRACT_REPLACE_FILE_ROWS", "0") == "1"
+# EXTRACT_CLEANUP_ONLY=1: 대시보드 "삭제된 파일 정리" — PPT는 열지 않고, 원본 폴더에 없는 파일의 취합 행만 지우고 끝냄(2026-12-09).
+# 선택·실패 재추출(부분 실행)은 정리 단계를 건너뛰어 옛 행이 안 사라지던 것의 관리자용 해결책. cleanup_deleted_files 안전장치 그대로
+CLEANUP_ONLY = _os_boot.environ.get("EXTRACT_CLEANUP_ONLY", "0") == "1"
 ROOT_DIR = Path(_paths.PPT_SOURCE_DIR)
 
 # 출력 엑셀: 프로젝트 data/ 폴더로 저장
@@ -1284,6 +1287,21 @@ def main():
     if conflict_ws.max_row == 1 and conflict_ws.max_column == 1 and conflict_ws["A1"].value is None:
         for idx, hd in enumerate(CONFLICT_HEADERS, start=1):
             conflict_ws.cell(row=1, column=idx, value=hd)
+    if CLEANUP_ONLY:
+        # 파일 이름만 필요 — get_all_target_files는 파일마다 메타(stat)를 읽고 stat 기준으로 정렬해 NAS에서 4분 넘게 걸렸음(2026-12-09 실측).
+        # 같은 후보 목록(폴더 훑기는 같은 초에 끝남)에서 이름만 뽑음. 이름 규칙은 메타의 "파일명"(sanitize_excel_string)과 같게 — 일반 실행과 같은 비교
+        current_names = {
+            sanitize_excel_string(p.name)
+            for p in list_candidate_ppt_files_with_depth_limit(
+                ROOT_DIR, max_depth=MAX_SEARCH_DEPTH, exclude_names=[TARGET_EXCEL_NAME])
+        }
+        removed = cleanup_deleted_files(data_ws, current_names)
+        update_summary_sheet(summary_ws, data_ws)
+        wb.save(excel_path)
+        logger.info(f"[완료] 삭제된 파일 정리: 취합 시트 {removed}행 제거 (PPT는 열지 않음)")
+        print(f"[DONE] 삭제된 파일 정리: 취합 시트 {removed}행 제거")
+        return 0
+
     # KPI는 매 일반 실행마다 전체 재파싱이라 매번 전부 새로 평가 — 옛 충돌 기록을 통째로
     # 비우고 이번 실행에서 실제로 감지된 것만 남김(해소된 충돌이 안 남게). --retry는 실패
     # 목록 일부만 재처리하는 부분 실행이라 여기서는 건드리지 않음(전량 재파싱 아님)

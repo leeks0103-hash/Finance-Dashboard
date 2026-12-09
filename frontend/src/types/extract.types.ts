@@ -3,7 +3,8 @@ export type ExtractTarget = 'finance' | 'kpi';
 /** incremental=증분(기본, 바뀐 파일만) · force=초기화 없이 전체 재처리 · reset=출력 초기화 후 전체 재구축(파괴적) */
 /** failed = 추출 현황에서 '실패'인 파일만 다시(DRM 파일은 로컬 사본으로 시도, 2026-10-01) */
 /** selected = 고른 파일만 다시(그 파일 이름의 기존 행을 지우고 새로 넣음 — 덮어쓰기, 2026-10-19) */
-export type ExtractMode = 'incremental' | 'force' | 'reset' | 'failed' | 'selected';
+/** cleanup = 삭제된 파일 정리 — PPT는 안 열고 원본 폴더에 없는 파일의 행만 지움(선택·실패 재추출은 이 정리를 안 함, 2026-12-09) */
+export type ExtractMode = 'incremental' | 'force' | 'reset' | 'failed' | 'selected' | 'cleanup';
 
 export interface ExtractStatus {
   running:     boolean;
@@ -38,6 +39,8 @@ export interface CoverageItem {
   modified:    boolean;
   /** 원본 수정 시각 — modified일 때만 */
   modified_at: string;
+  /** 숨김·시스템 속성이 붙은 파일 — 탐색기에서 안 보일 수 있음(구버전 서버면 없음) */
+  hidden?: boolean;
 }
 
 export interface SourceCoverage {
@@ -53,6 +56,8 @@ export interface SourceCoverage {
   duplicate_names: number;
   /** 추출 뒤에 원본이 수정된 파일 수(상태와 별개 표시 — counts엔 안 들어감) */
   modified_count:  number;
+  /** 숨김·시스템 속성 파일 수(구버전 서버면 없음) */
+  hidden_count?:   number;
   /** 결과 엑셀엔 있는데 폴더엔 없는 파일 */
   orphans:         string[];
   items:           CoverageItem[];

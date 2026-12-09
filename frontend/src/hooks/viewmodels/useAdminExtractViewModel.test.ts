@@ -112,3 +112,59 @@ describe('useAdminExtractViewModel — 선택 추출이 끝나면 체크 해제'
     expect(result.current.selectedFiles).toEqual(['a.pptx']);
   });
 });
+
+describe('useAdminExtractViewModel — 삭제된 파일 정리(2026-12-09)', () => {
+  it('확인하면 그 대상 하나만 cleanup 모드로 실행한다(다시 읽기·선택 방식과 섞이지 않음)', async () => {
+    const job = makeJob();
+    const { result } = renderHook(() => useAdminExtractViewModel(job));
+    await act(async () => { await result.current.cleanupDeleted('kpi', ['gone.pptx', 'old.pptx']); });
+    expect(job.run).toHaveBeenCalledWith({ targets: ['kpi'], mode: 'cleanup' });
+    // 확인창에 지워질 파일이 보여야 함 — 뭘 지우는지 모르고 누르지 않게
+    expect(String(confirm.mock.calls[0][0])).toContain('gone.pptx');
+    expect(confirm.mock.calls[0][1]).toMatchObject({ danger: true });
+  });
+
+  it('확인창에서 취소하면 실행하지 않는다', async () => {
+    confirm.mockResolvedValue(false);
+    const job = makeJob();
+    const { result } = renderHook(() => useAdminExtractViewModel(job));
+    await act(async () => { await result.current.cleanupDeleted('finance', ['gone.pptx']); });
+    expect(job.run).not.toHaveBeenCalled();
+  });
+
+  it('추출 중이거나 지울 파일이 없으면 확인창도 안 띄운다', async () => {
+    const running = makeJob({ isRunning: true });
+    const a = renderHook(() => useAdminExtractViewModel(running));
+    await act(async () => { await a.result.current.cleanupDeleted('finance', ['gone.pptx']); });
+    const idle = makeJob();
+    const b = renderHook(() => useAdminExtractViewModel(idle));
+    await act(async () => { await b.result.current.cleanupDeleted('finance', []); });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(running.run).not.toHaveBeenCalled();
+    expect(idle.run).not.toHaveBeenCalled();
+  });
+
+  it('cleanup은 방식 버튼 목록(증분·선택·초기화)에 나오지 않는다', async () => {
+    const { PICK_MODES } = await import('./useAdminExtractViewModel');
+    expect(PICK_MODES).not.toContain('cleanup' as never);
+  });
+});
+
+describe('진행·완료 문구의 작업 이름(2026-12-09 — 정리를 눌렀는데 "증분이 돈다"로 보이던 것)', () => {
+  it('서버가 알려 주는 mode로 이름을 붙인다', async () => {
+    const { jobLabel } = await import('./useAdminExtractViewModel');
+    expect(jobLabel('cleanup')).toBe('삭제된 파일 정리');
+    expect(jobLabel('incremental')).toBe('증분 추출');
+    expect(jobLabel('failed')).toBe('실패 파일 다시 추출');
+    expect(jobLabel(null)).toBe('추출');
+  });
+
+  it('정리 결과는 스크립트 출력에서 대상별 제거 행 수만 뽑는다', async () => {
+    const { cleanupSummary } = await import('./useAdminExtractViewModel');
+    const message = '[finance] 완료\n[2026-12-09 10:50:35] [완료] 삭제된 파일 정리: 취합 시트 1행 제거 (PPT는 열지 않음)\n\n'
+      + '[kpi] 완료\n[DONE] 삭제된 파일 정리: 취합 시트 3행 제거\n';
+    expect(cleanupSummary(message)).toBe('취합 시트 1행 제거 / 취합 시트 3행 제거');
+    expect(cleanupSummary('')).toBe('');
+    expect(cleanupSummary(undefined)).toBe('');
+  });
+});

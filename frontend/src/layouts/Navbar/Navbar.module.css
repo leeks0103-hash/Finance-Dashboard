@@ -488,6 +488,14 @@
 .healthCode { color: var(--brand); font-weight: 700; }
 .healthDesc { font-size: 0.74rem; font-weight: 400; color: var(--text-muted); }
 
+/* 원본 파일이 이미 없는 항목 안내 — 코드·값 줄(.healthCodes)과 다른 색으로 눈에 띄게(2026-12-09) */
+.healthMissing {
+  margin-bottom: 4px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
 /* 업데이트 요청 노란 "!"(관리자만, 2026-10-21) — 데이터 이상 빨간 "!"와 구분. 노랑은 9색에 없어 Hyundai Gold 밝은 톤 */
 .requestBtn {
   background: rgba(199, 148, 113, 0.18);

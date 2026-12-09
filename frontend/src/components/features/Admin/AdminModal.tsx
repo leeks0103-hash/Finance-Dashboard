@@ -122,7 +122,7 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
               )}
 
               {tab === 'alert' && (
-                <Step title="알림" desc="추출 현황의 안 읽음 · 열기 실패 · 원본 수정됨을 정한 시각에 확인해 확인할 게 있으면 알림 팝업과 종의 빨간 점으로 알림">
+                <Step title="알림" desc="추출 현황의 안 읽음 · 열기 실패 · 원본 수정됨 · 원본 파일 없음을 정한 시각에 확인해 확인할 게 있으면 알림 팝업과 종의 빨간 점으로 알림">
                   <AdminNotificationPanel />
                 </Step>
               )}
