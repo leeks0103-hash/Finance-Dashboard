@@ -31,6 +31,8 @@ declare module '@tanstack/react-table' {
     staticCol?: boolean;
     /** 핵심 지표 강조 음영(연한 바나나우유색, 셀만 — 헤더 제외) — 예: 프로젝트 상세의 경상손익·손익률 */
     emphasisCol?: boolean;
+    /** 하늘색(Sky Blue) 음영, 셀만 — emphasisCol(노랑)과 짝으로 "전체 값 ↔ 담당 값"을 구분 — 예: 맨아워 표의 총 매출·총 직접원가(2026-12-10) */
+    skyCol?: boolean;
     /** 셀만 왼쪽 정렬(머리글은 가운데 그대로) — 긴 글 칸용(2026-10-21) */
     alignLeft?: boolean;
     /**

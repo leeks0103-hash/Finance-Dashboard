@@ -1257,6 +1257,7 @@ const DataTable = <T extends object>({
                                 cell.column.id === '__index' ? styles.indexCell : '',
                                 cell.column.columnDef.meta?.staticCol ? styles.staticCol : '',
                                 cell.column.columnDef.meta?.emphasisCol ? styles.emphasisCol : '',
+                                cell.column.columnDef.meta?.skyCol ? styles.skyCol : '',
                                 cell.column.columnDef.meta?.alignLeft ? styles.tdLeft : '',
                                 highlightedCol === cell.column.id ? styles.tdHighlighted : '',
                                 isMuted ? styles.cellMuted : '',

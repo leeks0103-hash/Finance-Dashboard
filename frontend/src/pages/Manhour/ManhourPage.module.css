@@ -1,0 +1,21 @@
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 60vh;
+}
+
+.demoNote {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--warn);
+  background: var(--warn-bg);
+  color: var(--text-sub);
+  font-size: 0.82rem;
+}
+.demoNote b { color: var(--warn); }
+
+.section { display: flex; flex-direction: column; gap: 10px; }
+.sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sectionTitle { margin: 0; font-size: 1rem; }

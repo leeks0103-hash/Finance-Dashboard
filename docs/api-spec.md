@@ -75,6 +75,26 @@
 | POST | `/api/performance/upload` | **관리자** 실적 엑셀을 `data/`에 올리기 |
 | POST | `/api/performance/reload` | 캐시 다시 읽기(로그인 불필요) |
 
+## 맨아워 (`manhour.py`, 2026-12-09) — 규칙의 기준은 `docs/manhour-spec.md`
+
+**실적현황**의 당월 추정 매출·경상손익(프로젝트코드 매칭, 2026-12-10부터 — 직접원가는 안 씀)과 맨아워 취합의 참여비율을 합쳐 담당자별 매출·경상손익을 계산한다. 경상손익은 프로젝트 값을 참여비율로 **배분한 값**. 금액 단위 **원**. 공통 필터 `year`·`team`·`part`·`who`(담당자 정확한 이름) — 빈 값은 필터 없음.
+프로젝트 상태 `status`(앞일수록 우선, 모두 서버가 만든 사유 `issue`가 함께 옴 — 산출 근거 `basis.issue`·`/diff`의 `issue`): `no_finance`(실적현황에 프로젝트코드 없음 — 표시 문구 "실적 없음") > `name_mismatch`(PPT·실적 프로젝트명 유사도 0.15 미만 — 코드 오타 의심) > `zero_revenue`(실적 매출 0원) > `bad_value`(참여비율·맨아워가 비었거나 숫자가 아님·참여비율 0~100 밖·맨아워 음수·맨아워 합 0) > `pct_sum`(참여비율 합 ≠ 100%, ±0.15%p 안은 100%) > `share_diff`(맨아워 비중 ≠ 참여비율, 1.0%p 미만은 같음) > `ok`. 응답의 `basis`에 `ppt_name`·`name_sim`·`name_hint`(유사도 0.30 미만이면 참고 표시)·`pct_ok`도 있다. `share_diff`여도 계산은 참여비율 기준.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/manhour/options` | `years`(최신순, 연도를 모르면 "미상" 맨 뒤)·`teams`·`parts_by_team`·`persons`(이름·팀·파트·참여 프로젝트 수·`ambiguous`)·`unassigned`(팀·파트 미지정 이름)·`updated_at`. 팀·파트를 모르는 사람은 "미지정" |
+| GET | `/api/manhour/summary` | `base.perf`(`{year,month}` — 금액의 기준 실적 시트)·`base.all_projects`(`{projects, missing, total_revenue, total_profit}` — 모든 사람이 진행한 전체 프로젝트의 총매출·총 경상손익, **연도만 적용**하고 팀·파트·담당자 필터와 무관, 프로젝트마다 한 번씩, `missing` = 실적에 없어 금액이 빠진 프로젝트 수)·`kpis`(`mode`: scope/person — 범위 합계 또는 `who` 기준, `revenue`·`profit`·`profit_rate`)·`chart.rows`(`level` = 팀 → 파트 → 개인 → `who`면 프로젝트별, 매출·경상손익·손익률·맨아워)·`chart.recon`(Σ담당 매출 = 총매출 — 범위가 프로젝트 참여자를 다 포함할 때(`complete`)만 `ok` true/false, 아니면 null)·`persons`(개인별 카드: 참여 프로젝트·맨아워·참여 기여도 = 담당 매출 ÷ 범위 전체 매출 + 프로젝트별 막대)·`scale`(카드 공통 눈금 — `rev_max`, `profit_max`(경상손익 절댓값 최댓값, 음수 가능)). 데이터가 없어도 같은 키 집합 |
+| GET | `/api/manhour/data` | 1뎁스 표 — 담당자별 전 프로젝트 합산(서버 페이지 `page`·`page_size`(상한 200)·`sort_by`·`sort_dir`·`search`). 참여비율 `pct_weighted` = Σ담당 매출 ÷ Σ참여 프로젝트 총매출(가중평균, 단순 평균 아님). **맨아워 기준**(비교용): `rev_mm`·`profit_mm` = 프로젝트별 맨아워 비중으로 계산해 합산한 개인 총 담당 매출·경상손익, `share_weighted`(맨아워 비율) = Σ`rev_mm` ÷ Σ참여 프로젝트 총매출 — 참여비율은 안 씀, 참여자 맨아워가 빈 프로젝트가 있으면 None. `total_rev`·`total_dc` = 참여한 프로젝트 **자체**의 총매출·직접원가 합(참여비율·맨아워 미적용, 프로젝트마다 한 번씩, 재무 보고 없는 프로젝트는 빠지고 전부 없으면 null) — `rev`·`dc`는 그 사람 몫(×참여비율)의 합. 모두 정렬 키. 기본 정렬 담당 매출 큰 순 |
+| GET | `/api/manhour/data/projects?who=` | 2뎁스 — 그 사람이 참여한 프로젝트별 행 + `basis`(산출 근거: 총매출·직접원가·참여비율 합·맨아워 비중·Σ참여자 매출·재무 이력 중 쓴 행·맨아워 출처 파일). `who` 없으면 400 |
+| GET | `/api/manhour/diff?code=` | "상이" 팝업 — 참여자별 맨아워 비중 vs 참여비율, 두 기준의 담당 매출·차이·합계. 없는 프로젝트 404 |
+
+담당자의 팀·파트 명단(결정 4) — 서버 저장 `data/manhour_people.json`(git 제외). 관리자가 고친 값이 우선, 없으면 실적 엑셀의 프로젝트 담당자(`manager`)·팀·파트에서 채움(사람마다 가장 많이 나온 팀·파트, 팀이 여럿이면 `ambiguous`).
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/api/settings/manhour-people` | `{people:{이름:{team,part,source('perf'\|'admin'),ambiguous}}, unassigned:[이름]}` — 로그인한 누구나 |
+| PUT | `/api/settings/manhour-people` | **관리자** `{people:{이름:{team,part}}}` — 고친 명단 **전체 교체**(실적 기준값은 안 건드림). 팀·파트 40자 이하·최대 500명, 잘못된 값 400 |
+
 ## 설정 (`app.py`) — 서버 저장(`data/*.json`, git 제외)
 
 | 메서드 | 경로 | 설명 |
@@ -108,7 +128,7 @@
 |---|---|---|
 | GET | `/api/open-tool/download?origin=` | 파일 열기 도구 설치 zip(`HmcOpen.zip`, 소스 `tools/HmcOpen/`) — 받을 때 만들어서 `root.txt`(도구가 열어도 되는 NAS 보고서 폴더 = `paths.PPT_SOURCE_DIR`)와, `origin`이 `http(s)://호스트[:포트]` 꼴일 때 `url.txt`(설치 후 `/?opentool=1`로 열 대시보드 주소)를 넣음. 링크라 토큰은 `?token=` |
 | GET | `/api/download` · `/api/download/<key>` | 받을 수 있는 엑셀 목록 / 파일(프로젝트 상세는 받을 때 새로 생성 — 쿼리와 상관없이 **필터 없는 전체**, 필터·검색은 `/api/performance/data/export`). 없는 키는 `404 {ok:false,error}` |
-| GET | `/api/ai/finance` · `/api/ai/kpi` | H-Chat 분석문(캐시 `data/ai_analysis_cache.json`, `?force=1` 재분석). **1회 90~100초** 걸림 |
+| GET | `/api/ai/finance` · `/api/ai/kpi` · `/api/ai/manhour` | H-Chat 분석문(캐시 `data/ai_analysis_cache.json`, `?force=1` 재분석). **1회 90~100초** 걸림. `manhour`(2026-12-10)는 가장 최근 연도의 **팀·파트 단위** 지표만 넘김(개인 이름 미전달, 금액은 억 환산 후 전달, 손익 없음). 맨아워 추출 파일이 없어 화면이 시험 데이터일 땐 분석 안 함. 캐시 키 = 맨아워·재무 추출 엑셀·담당자 명단·실적 엑셀의 수정 시각 |
 | GET | `/api/secret-mail` | **관리자** 명단 + 보낸 기록 + 보내는 계정(키는 응답에 없음) |
 | GET | `/api/secret-mail/account-diff` | **관리자** 명단 엑셀 vs `.env` 일반 회원 대조(읽기만) |
 | GET | `/api/secret-mail/preview?emp=` | **관리자** 그 사람에게 갈 메일 그대로(키만 가림) |

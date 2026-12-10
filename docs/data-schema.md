@@ -9,6 +9,7 @@
 |---|---|---|
 | `재무관점 필수 데이터 추출.xlsx` (시트 `취합`) | `scripts/extract_financial_ppt.py` | `finance.py` |
 | `KPI 지표 데이터 추출.xlsx` | `scripts/extract_kpi_ppt.py` | `kpi.py` |
+| `맨아워 데이터 추출.xlsx` (시트 `취합`·`처리 이력`) | `scripts/extract_manhour_ppt.py` | `manhour.py` |
 | `*사업계획 통합관리 파일*.xlsx` | 회사 파일을 `data/`에 넣기만 | `performance.py` + `perf_autoupdate.py` |
 | `사용자 목록/현대엔지비사용자목록_*.xlsx` | 직접 넣음(이름순 마지막 파일) | `secret_mail.py` · `scripts/fill_user_accounts.py` |
 | `*.json` (설정·상태·기록) | 서버 | 서버 — `headcount`(파트별 인원, 관리자 수기)·`access`(로그인 요구)·`visibility`(공개 범위)·`perf_update`·`perf_update_status`(최상위=실적 뷰, `plan27` 키=2027 계획 뷰)·`perf_col_maps`·`perf_ref_labels`(뷰별 마지막 정상 시트의 머리글·열 맵 스냅샷 — 새 시트 열 맞출 기준)·`health_ack`·`extract_requests`·`extract_alerts`(정한 시각·빈도에 센 추출 현황 알림 숫자, `extract_alerts.py`)·`extract_alerts_settings`(알림 확인 일정 — 사용 여부·요일·정해진 시각 또는 간격+시간대, 관리자 기능 > 알림 탭)·`secret_mail_sent`·`ai_analysis_cache` |
@@ -37,6 +38,27 @@
 | 14 | `processed_at` | str | 처리일 |
 | 15 | `reflected_at` | str | 반영일 |
 | 16 | `missed_bid_reason` | str | 미수 사유(PPT의 "★ 미수 사유" 텍스트박스) — 빈 칸은 `""` |
+
+## 맨아워 시트 `취합` — 15열 (`extract_manhour_ppt.DATA_HEADERS`, `manhour._MH_COLS`)
+
+1행 머리글, 데이터 2행부터. PPT `[내부용③] 프로젝트 개인별 맨아워` 슬라이드 표의 **사람 × 프로젝트 1행**. 값은 PPT에 적힌 그대로(계산 안 함) — 못 읽는 값은 글자로 남겨 백엔드 검증(`bad_value`)에 걸린다.
+
+| 열 | 필드 | 설명 |
+|---|---|---|
+| 1 | 프로젝트코드 | 표의 코드(세로 병합으로 비면 바로 위 코드를 이어 씀) |
+| 2 | 프로젝트명 | 슬라이드 글상자 `프로젝트명 : …` |
+| 3~4 | 담당자 · 과업내용 | 담당자가 빈 행·`합계` 행은 건너뜀 |
+| 5~7 | 과업기간 · 과업시작 · 과업종료 | 기간 원문 + 읽은 날짜(`YYYY-MM-DD`, 못 읽으면 빈 칸) |
+| 8 | 맨아워 | M/M 숫자 — 비거나 `-`면 빈 칸, 숫자가 아니면 글자 그대로 |
+| 9 | 참여비율 | **퍼센트 숫자**(`30%` → 30). 0~1 값을 비율로 추측하지 않고 적힌 대로 둠 |
+| 10 | 비고 | |
+| 11~12 | 파트명 · 보고단계 | 파일 경로·PPT 재무 표 `구분`(KPI 추출과 같은 규칙) |
+| 13~15 | 파일명 · 최종수정일시 · 처리일시 | 파일 단위 덮어쓰기·정리의 키는 파일명 |
+
+`처리 이력` 시트: 파일명 · 전체경로 · 최종수정일시 · 파일크기 · 처리일시 · 처리상태(처리완료/실패) · 메시지. 파일명+수정시각+크기가 같고 `처리완료`면 다음 실행에서 건너뜀(증분).
+같은 프로젝트코드의 맨아워 슬라이드가 여러 PPT(착수·완료)에 있으면 백엔드가 **가장 진행된 보고단계 파일 하나**만 쓴다(같으면 최근 수정, `manhour.select_manhour_rows`).
+
+`manhour_people.json` — 관리자가 고친 담당자 → 팀·파트 명단 `{people:{이름:{team,part}}, updated_at, updated_by}`.
 
 ## 처리 규칙
 

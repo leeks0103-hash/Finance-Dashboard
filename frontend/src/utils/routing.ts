@@ -6,5 +6,6 @@ export function pathToTab(pathname: string): TabId {
   if (pathname.startsWith('/kpi'))          return 'kpi';
   if (pathname.startsWith('/performance'))  return 'performance';
   if (pathname.startsWith('/satisfaction')) return 'satisfaction';
+  if (pathname.startsWith('/manhour'))      return 'manhour';
   return 'finance';
 }

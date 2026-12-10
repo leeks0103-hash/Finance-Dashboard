@@ -425,6 +425,11 @@
 .table tbody tr:hover td.emphasisCol,
 .table td.emphasisCol.tdHighlighted { background: var(--brand-bg); }
 
+/* 하늘색 컬럼 (ColumnMeta.skyCol) — emphasisCol(노랑)과 같은 규칙: 셀에만, 호버·컬럼 하이라이트는 덮어씀 */
+.table td.skyCol { background: var(--sky-col-bg); }
+.table tbody tr:hover td.skyCol,
+.table td.skyCol.tdHighlighted { background: var(--brand-bg); }
+
 /* 값 불일치 등 문제 셀 (ColumnMeta.cellFlag) — 그 칸만 빨간 배경 + 빨간 글자. 행 호버보다 우선 */
 .table td.cellFlagged,
 .table tbody tr:hover td.cellFlagged { background: var(--danger-bg); color: var(--danger); font-weight: 600; }

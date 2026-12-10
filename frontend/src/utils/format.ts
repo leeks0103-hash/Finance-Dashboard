@@ -74,6 +74,10 @@ export const formatEok = (v: number): string => {
   return Math.trunc(won).toLocaleString() + '원';
 };
 
+/** 원 단위 금액 — raw(설정 > 표 금액 원 단위, W 단축키)면 억/만 축약·버림 없이 실제 원 단위 + 콤마, 아니면 formatBillion(맨아워 탭용, 값이 원 단위) */
+export const formatBillionOrRaw = (v: number, raw?: boolean): string =>
+  raw ? (v == null || !isFinite(v) ? '-' : `${formatRaw(Math.round(v))}원`) : formatBillion(v);
+
 /** 소수 비율 → % 표시. 0이면 '-' */
 export const formatPctRaw = (v: number): string =>
   v ? `${(v * 100).toFixed(1)}%` : '-';

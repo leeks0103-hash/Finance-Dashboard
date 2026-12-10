@@ -31,6 +31,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 # 추출 스크립트가 만들어내는 고정 파일명 (스크립트 출력 = Flask 입력, 여기 한 곳에서만 정의)
 FINANCE_EXCEL_NAME = "재무관점 필수 데이터 추출.xlsx"
 KPI_EXCEL_NAME     = "KPI 지표 데이터 추출.xlsx"
+MANHOUR_EXCEL_NAME = "맨아워 데이터 추출.xlsx"
 
 
 def _from_env(var: str, default_name: str) -> str:
@@ -87,12 +88,14 @@ def resolve_perf_excel() -> str:
 # ── 엑셀 경로 ────────────────────────────────────────────────
 FINANCE_EXCEL_PATH = _from_env("EXCEL_PATH", FINANCE_EXCEL_NAME)
 KPI_EXCEL_PATH     = _from_env("KPI_EXCEL_PATH", KPI_EXCEL_NAME)
+MANHOUR_EXCEL_PATH = _from_env("MANHOUR_EXCEL_PATH", MANHOUR_EXCEL_NAME)
 PERF_EXCEL_PATH    = resolve_perf_excel()
 
 # ── 추출 스크립트 부산물 (로그·실패목록) ─────────────────────
 FINANCE_LOG_FILE     = os.path.join(DATA_DIR, "extract_financial_ppt.log")
 FINANCE_AIP_FAILED   = os.path.join(DATA_DIR, "aip_failed.txt")
 KPI_AIP_FAILED       = os.path.join(DATA_DIR, "kpi_aip_failed.txt")
+MANHOUR_LOG_FILE     = os.path.join(DATA_DIR, "extract_manhour_ppt.log")
 QUALITY_REPORT_XLSX  = os.path.join(DATA_DIR, "quality_report.xlsx")
 COMPARE_REPORT_XLSX  = os.path.join(DATA_DIR, "compare_report.xlsx")
 

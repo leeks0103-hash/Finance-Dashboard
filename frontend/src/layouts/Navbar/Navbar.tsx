@@ -184,7 +184,7 @@ const Navbar = () => {
           </Link>
         </div>
 
-        {/* 중앙 — 탭 네비게이션 */}
+        {/* 탭 네비게이션 — 제목 바로 오른쪽(왼쪽 정렬), 2026-12-10 */}
         <nav className={styles.center} data-tour="tabs">
           <TabNav active={activeTab} onChange={setTab} />
         </nav>

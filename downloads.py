@@ -1,7 +1,7 @@
 """
 추출 결과 엑셀 파일 다운로드 API.
 
-추출 스크립트(extract_financial_ppt.py / extract_kpi_ppt.py)가 PPT를 파싱해 만들어내는
+추출 스크립트(extract_financial_ppt.py / extract_kpi_ppt.py / extract_manhour_ppt.py)가 PPT를 파싱해 만들어내는
 엑셀과, 실적현황 원본 엑셀을 대시보드에서 바로 받아갈 수 있게 한다.
 
 ⚠️ 핵심: 경로를 **요청 시점에 다시 확인하고 디스크에서 그대로 읽어 보낸다.**
@@ -35,6 +35,11 @@ _FILES = {
         "label": "KPI 데이터",
         "desc":  "KPI PPT에서 추출한 지표 데이터 (취합·집계 시트)",
         "resolve": lambda: paths._from_env("KPI_EXCEL_PATH", paths.KPI_EXCEL_NAME),
+    },
+    "manhour": {
+        "label": "맨아워 데이터",
+        "desc":  "맨아워 PPT에서 추출한 담당자별 참여비율·맨아워 (취합·처리 이력 시트, 금액 계산 전 원본 값)",
+        "resolve": lambda: paths._from_env("MANHOUR_EXCEL_PATH", paths.MANHOUR_EXCEL_NAME),
     },
     "performance": {
         "label": "실적현황 원본",

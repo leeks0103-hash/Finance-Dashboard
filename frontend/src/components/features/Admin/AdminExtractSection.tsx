@@ -39,7 +39,7 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
         <div className={styles.field}>
           <span className={styles.fieldLabel}>대상</span>
           <div className={styles.segment}>
-            {(['finance', 'kpi'] as ExtractTarget[]).map(t => (
+            {(['finance', 'kpi', 'manhour'] as ExtractTarget[]).map(t => (
               <Button key={t} variant="ghost" size="sm"
                 className={`${styles.segBtn} ${targets.includes(t) ? styles.segActive : ''}`}
                 onClick={() => vm.toggleTarget(t)}

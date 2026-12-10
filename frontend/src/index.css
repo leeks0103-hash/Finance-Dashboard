@@ -46,6 +46,7 @@
   --skeleton-hi:  rgba(255,255,255,0.65);   /* 스켈레톤 파도 하이라이트(은은하게) */
   --bg-subtle-soft: rgba(237,232,228,0.5);   /* bg-subtle 절반 알파 — 고정값 컬럼처럼 은은하게만 표시할 때 */
   --emphasis-col-bg: #FFF7DC;   /* 강조 컬럼 — 연한 바나나우유색(9색 밖, 2026-10-02 사용자 지정) */
+  --sky-col-bg: rgba(170,202,230,0.34);   /* 하늘색 컬럼 — Sky Blue 연하게(맨아워 총 매출·총 직접원가, 2026-12-10) */
   --filled-cell-bg: rgba(170,202,230,0.22);   /* 값이 채워진 칸 — 아주 연한 Sky Blue(KPI 취합 목표·실적, 2026-10-02) */
   --bg-header:    #F6F3F2;   /* Hyundai Light Sand (PMS Warm Gray 1C 30%) — 테이블 헤더 */
   --border:       #D9CEC1;   /* Sand 파생 — 어둡게 */
@@ -110,6 +111,7 @@
   --skeleton-hi:  rgba(255,255,255,0.07);
   --bg-subtle-soft: rgba(20,48,77,0.5);   /* bg-subtle 절반 알파 — 고정값 컬럼처럼 은은하게만 표시할 때 */
   --emphasis-col-bg: rgba(255,214,120,0.10);   /* 강조 컬럼 — 남색 위에 옅은 노랑 */
+  --sky-col-bg: rgba(0,170,210,0.14);   /* 하늘색 컬럼 — 남색 위에 옅은 하늘색 */
   --filled-cell-bg: rgba(170,202,230,0.10);   /* 값이 채워진 칸 — 남색 위 옅은 Sky Blue */
   --border:       #22405F;   /* 블루그레이 */
   --border-table: #22405F;

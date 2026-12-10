@@ -81,7 +81,8 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const q = query.trim().toLowerCase();
   const visible = q ? rows.filter(r => r.file.toLowerCase().includes(q)) : rows;
-  const inTargets = (r: Row) => targets.some(t => r[t] !== undefined);
+  // 맨아워는 재무와 같은 PPT 파일들이라 재무 목록 기준(서버 _write_selected_list도 같은 규칙)
+  const inTargets = (r: Row) => targets.some(t => (t === 'manhour' ? r.finance : r[t]) !== undefined);
 
   const toggle = (file: string) =>
     onChange(selectedSet.has(file) ? selected.filter(f => f !== file) : [...selected, file]);
@@ -109,7 +110,7 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
           const usable = inTargets(r);
           const tip = [r.file, ...(r.issues ?? []).map(w => `! ${w}`),
             ...(r.ack ? [`✓ 수정 완료${r.ack.by ? ` · ${r.ack.by}` : ''} · ${r.ack.at}: 다시 추출하세요`] : []),
-            ...(usable ? [] : ['지금 고른 대상(재무/KPI)의 추출 범위가 아닌 파일'])].join('\n');
+            ...(usable ? [] : ['지금 고른 대상(재무/KPI/맨아워)의 추출 범위가 아닌 파일'])].join('\n');
           return (
             <li key={r.file}>
               <label className={`${styles.item} ${usable ? '' : styles.itemOff} ${r.issues ? styles.itemIssue : ''}`}

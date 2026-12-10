@@ -22,6 +22,7 @@ from flask import Blueprint, jsonify, request
 import performance as P
 import kpi as K
 import finance as F
+import manhour as MH
 import paths as _paths
 from shared import strip_part_prefix
 
@@ -49,7 +50,7 @@ _CACHE_FILE = os.path.join(_paths.DATA_DIR, "ai_analysis_cache.json")
 _cache_lock = threading.Lock()
 # 분석 하나가 90~100초라(2026-10-22 실측) 화면이 실패로 보고 다시 누르면 같은 분석이 H-Chat에 겹쳐 나갔음 →
 # 항목별 잠금: 먼저 돈 분석이 끝나면 뒤에 온 요청은 그 결과를 그대로 받음
-_analysis_locks = {"finance": threading.Lock(), "kpi": threading.Lock()}
+_analysis_locks = {"finance": threading.Lock(), "kpi": threading.Lock(), "manhour": threading.Lock()}
 
 
 def _fresh(entry, data_key: str, force: bool, started: datetime) -> bool:
@@ -83,7 +84,7 @@ def _save_cache(cache: dict) -> None:
 
 
 def _store_entry(name: str, entry: dict) -> None:
-    """자기 항목(finance/kpi)만 갱신 — 저장 직전에 파일을 다시 읽어서.
+    """자기 항목(finance/kpi/manhour)만 갱신 — 저장 직전에 파일을 다시 읽어서.
     예전엔 분석 시작 때 읽은 캐시 dict(H-Chat 호출 30~60초 전 상태)를 통째로 덮어써서, 재무·KPI 분석이
     겹치면 늦게 끝난 쪽이 먼저 끝난 쪽의 새 결과를 옛 값으로 되돌렸음 → 성공한 분석이 사라져 다음 조회 때
     또 분석하던 원인(2026-09-29, 파일에 KPI 항목만 09-28 값으로 남아 있던 것으로 확인)."""
@@ -580,6 +581,175 @@ def get_kpi_analysis(force: bool = False) -> dict:
 
 
 # ──────────────────────────────────────────────────────────────
+# 맨아워 탭 — 지표 계산 (2026-12-10)
+# ──────────────────────────────────────────────────────────────
+def _eok2(v) -> float:
+    """원 → 억(소수 둘째 자리). AI가 단위 변환을 직접 하지 않게 여기서 끝냄"""
+    try:
+        return round(float(v) / 1e8, 2)
+    except Exception:
+        return 0.0
+
+
+def _mh_round1(v):
+    """소수 첫째 자리 half-up — 화면(pct1)과 같게. 파이썬 round는 21.25 → 21.2(짝수 쪽)라 화면의 21.3과 어긋남."""
+    if v is None:
+        return None
+    from decimal import Decimal, ROUND_HALF_UP
+    return float(Decimal(str(v)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def _mh_group_row(r: dict) -> dict:
+    return {
+        "담당매출_억": _eok2(r["rev"]), "담당경상손익_억": _eok2(r["profit"]) if r["profit"] is not None else None,
+        "손익률_퍼센트": _mh_round1(r["profit_rate"]),   # 서버가 가중평균(Σ손익÷Σ매출)으로 계산한 값 — 직접원가율은 주석 처리(2026-12-10)
+        "인원": r["people"], "맨아워": r["mm"], "프로젝트수": r["projects"],
+    }
+
+
+def _build_manhour_metrics(model: dict | None = None) -> dict:
+    """맨아워 탭의 팀·파트 단위 집계 — **개인 이름은 AI에 넘기지 않는다**(개인별 매출·손익 비교·평가로 읽히는 걸 막고, 인원은 수치로만).
+    기준은 탭 기본값과 같은 가장 최근 연도. 금액은 전부 억 단위로 미리 환산. 총매출·경상손익은 실적현황 당월 추정(2026-12-10 결정)."""
+    model = model or MH.get_model()
+    lines, projects = model["lines"], model["projects"]
+    if not lines:
+        return {}
+    years = sorted({l["year"] for l in lines if len(str(l["year"])) == 4 and str(l["year"]).isdigit()}, reverse=True)
+    year = years[0] if years else ""
+    scope = [l for l in lines if not year or l["year"] == year]
+    if not scope:
+        return {}
+
+    kpis = MH.build_kpis(scope, projects, "")
+    recon = MH.reconcile(scope, projects, lines)
+    counts = kpis["status_counts"]
+    keys = list(dict.fromkeys(l["project_key"] for l in scope))
+    need_check = [{"프로젝트": projects[k]["name"] or projects[k]["code"], "상태": MH.STATUS_LABELS[projects[k]["status"]]}
+                  for k in keys if projects[k]["status"] != "ok"]
+    people = {l["person"] for l in scope}
+    py, pm = MH._perf_base()
+
+    return {
+        "기준연도": year or "연도 미상 포함 전체",
+        "금액단위": "억원(원 ÷ 1억, 소수 둘째 자리) — 이미 환산된 값",
+        "금액출처": (f"실적현황 {py}년 {pm}월 기준 당월 추정 매출과 경상손익(프로젝트코드로 매칭)" if py and pm else "실적현황(프로젝트코드로 매칭)"),
+        "산식": "담당 매출 = 프로젝트 총매출 × 참여비율, 담당 경상손익 = 프로젝트 경상손익 × 참여비율(프로젝트 경상손익을 참여비율대로 배분한 값이며 인건비·공통원가·관리비도 같은 비율로 나눈다는 가정). "
+                "손익률 = 담당 경상손익 합 ÷ 담당 매출 합(가중평균). 직접원가는 이 탭에서 다루지 않음",
+        "전체": {
+            "프로젝트수": kpis["projects"], "참여인원": kpis["people"],
+            "담당매출_억": _eok2(kpis["revenue"]), "담당경상손익_억": _eok2(kpis["profit"]) if kpis["profit"] is not None else None,
+            "손익률_퍼센트": _mh_round1(kpis["profit_rate"]), "총맨아워": kpis["mm"],
+            "인당_담당매출_억": _eok2(kpis["rev_per_head"]) if kpis["rev_per_head"] else None,
+        },
+        "팀별": [{"팀": r["team"], **_mh_group_row(r)} for r in MH.chart_rows(scope, projects, "team", "")],
+        "파트별": [{"팀": r["team"], "파트": strip_part_prefix(r["part"]), **_mh_group_row(r)} for r in MH.chart_rows(scope, projects, "part", "")],
+        "입력검증": {
+            "정상_프로젝트": counts["ok"], "실적현황에_없음": counts["no_finance"], "프로젝트명_불일치(코드오타의심)": counts["name_mismatch"],
+            "실적매출_0원": counts["zero_revenue"], "입력값오류": counts["bad_value"],
+            "참여비율합_100아님": counts["pct_sum"], "맨아워비중과_참여비율상이": counts["share_diff"],
+            "합계검증_담당매출합_eq_총매출": {True: "일치", False: "불일치", None: "범위·실적 매칭 사정으로 확인 불가"}[recon["ok"]],
+            "확인필요_프로젝트": need_check[:10], "확인필요_프로젝트_전체건수": len(need_check),
+        },
+        "팀파트_미지정_인원": len({l["person"] for l in scope if l["team"] == MH.UNASSIGNED}),
+        "전체_인원": len(people),
+    }
+
+
+_MANHOUR_SYSTEM_PROMPT = """당신은 현대차그룹 기술교육 조직의 경영관리 수석 애널리스트입니다.
+전달된 맨아워 탭 지표(Python이 사전 계산)를 바탕으로, 팀장·경영진이 "누가 어느 프로젝트의 매출·경상손익을 얼마나 담당하는지"의
+팀·파트 단위 현황을 파악하고 다음 행동을 정할 수 있는 서술형 보고서를 작성합니다.
+
+## 데이터 의미 — 먼저 이해할 것
+- 금액은 **실적현황의 당월 추정**(총매출·경상손익)을 프로젝트코드로 매칭한 값입니다. 금액출처 항목에 기준 연·월이 있습니다.
+- 담당 매출 = 프로젝트 총매출 × 담당자의 참여비율, 담당 경상손익 = 프로젝트 경상손익 × 참여비율입니다.
+- **경상손익은 프로젝트 단위 값을 참여비율대로 나눈 "배분값"입니다.** 인건비·공통원가·관리비도 같은 비율로 나눈다는 가정이므로 개인·팀의 실제 성과나 손익으로 단정하지 말고 "배분 기준 값"임을 밝히세요.
+  손익률은 "담당 경상손익 합 ÷ 담당 매출 합"입니다. 직접원가는 이 탭에 없으니 언급하지 마세요.
+- 경상손익은 **음수(적자)일 수 있습니다.** 적자는 낙인 없이 사실로만 서술하고, 원인은 전달된 자료 안에서만 찾으세요.
+- 팀·파트는 **담당자가 속한** 팀·파트이며 프로젝트의 소속 파트가 아닙니다.
+- 입력검증은 PPT에 적힌 참여비율·맨아워의 정합성과 실적현황 매칭 여부입니다. "실적현황에_없음"은 실적에서 프로젝트코드를 못 찾아 금액이 비어 있는 프로젝트이고,
+  "프로젝트명_불일치"는 PPT와 실적의 프로젝트명이 거의 달라 프로젝트코드 오타가 의심되는 프로젝트(금액이 다른 프로젝트 것일 수 있음), "실적매출_0원"은 실적 매출이 0이라 금액이 0인 프로젝트입니다.
+  PPT의 참여비율·맨아워 정합성 항목 설명: "맨아워비중과_참여비율상이"는 계산이 틀렸다는 뜻이 아니라
+  **PPT 입력(참여비율 또는 맨아워)을 확인해야 한다**는 뜻이며, 화면 숫자는 참여비율 기준으로 계산된 값입니다.
+
+## 핵심 원칙 — 반드시 준수
+1. **숫자는 전달된 값만** 사용하세요. 직접 나눗셈·합산·비율 재계산 절대 금지.
+2. 개인 이름은 전달되지 않습니다. 개인을 지목하거나 개인 간 순위·비교·평가를 하지 마세요. 인원은 수치로만 언급하세요.
+3. **정보가 부족하면 추측하지 마세요.** "자료만으로는 판단하기 어렵습니다"라고 명시하고, 원인·배경은 전달된 데이터 안에서만 근거를 찾으세요.
+4. **프로젝트수 5건 미만이거나 인원 3명 미만인 팀·파트는 순위·비교를 하지 마세요.** 건수·인원을 함께 적고 개별 사실만 서술하세요.
+5. 비교 기준 없는 숫자 금지 — 전체 평균·다른 팀·파트 중 하나와 견줘 의미를 부여하세요.
+6. 이모지·신호등 아이콘 금지. 강조는 **굵은 글씨**로만.
+
+## 어조
+**긍정적이고 발전 지향적**으로 작성합니다. 수치가 낮은 팀·파트를 "나쁘다·문제다"라고 단정하지 말고, 현황을 인정한 뒤 보완 방향과 기대 효과를 서술하세요.
+문장 구조·어미를 매번 다르게 가져가고, "~입니다", "~됩니다" 형식의 간결한 경어체를 씁니다.
+
+## 출력 구조 (총 3,000자 이내. 마크다운 헤더·볼드·표 허용)
+**[필수] 문장 완결**: 모든 문장은 마침표로 완결하고, 분량이 넘칠 것 같으면 앞 섹션을 줄여 마지막 섹션까지 완결하세요.
+**[필수] 최종 점검**: 본문의 모든 숫자가 입력 JSON에 실제로 있는지, 입력에 없는 원인·통념을 쓰지 않았는지 확인하고 문제가 있으면 고친 뒤 출력하세요.
+
+### 1. 종합 현황
+**표 1개**: | 구분 | 값 | 항목은 프로젝트수·참여인원·담당 매출(억)·담당 경상손익(억)·손익률(%)·총 맨아워·인당 담당 매출(억). 기준연도와 금액출처(실적현황 기준월)를 표 아래 한 줄로 밝힙니다.
+이어서 **2~3문장 서술**로 전체 구성을 긍정적으로 평가합니다.
+
+### 2. 팀·파트별 담당 현황
+**표 1개**: | 팀 · 파트 | 담당 매출(억) | 담당 경상손익(억) | 손익률(%) | 인원 | 프로젝트수 |
+팀별 합계 줄과 파트 줄을 함께 두세요. 표 아래 **3~4문장 서술**로 구성 특징을 설명하되, 4번 원칙에 걸리는 곳은 비교하지 않습니다.
+
+### 3. 투입 구조
+표 없이 **2~3문장**. 인원·맨아워·인당 담당 매출에서 보이는 구조적 특징만 서술합니다(개인 지목 금지).
+
+### 4. 입력 검증 현황
+**표 1개**: | 구분 | 프로젝트수 | (정상·실적현황에 없음·입력값 오류·참여비율 합 100% 아님·비중 상이)
+합계 검증 결과와 팀·파트 미지정 인원 수를 한 줄로 알리고, 확인이 필요한 프로젝트가 있으면 **어떤 확인이 필요한지**(PPT 참여비율·맨아워 입력 확인, 실적현황의 프로젝트코드 확인)를
+**2~3문장**으로 안내합니다. 확인 필요 프로젝트가 없으면 "입력 검증에서 확인이 필요한 항목이 없습니다."로 한 줄.
+
+### 5. 발전을 위한 제언
+표 없이 **순수 서술형**, 최대 3개 항목. 각 항목은 "[대상] 현황 인정 → 보완 방향 → 기대 효과"가 한 문단에 담기게 쓰고, 문장 연결 방식은 항목마다 다르게 하세요.
+"""
+
+
+def _manhour_data_key() -> str:
+    """분석이 의존하는 원본들의 수정 시각 — 하나라도 바뀌면 캐시 무효(맨아워 추출·담당자 명단·실적 엑셀)"""
+    from shared import safe_mtime
+    parts = [safe_mtime(MH._source_path()), safe_mtime(str(MH.PEOPLE_PATH)), getattr(P, "_perf_cached_mtime", None)]   # 총매출·경상손익은 실적현황 — 재무 추출 엑셀은 더 이상 안 씀
+    return "|".join(str(x) for x in parts)
+
+
+def get_manhour_analysis(force: bool = False) -> dict:
+    started = datetime.now()
+    # 시험 데이터(실제 맨아워 추출 파일이 없을 때 화면이 보여주는 것)는 분석하지 않음 — 시험 값이 분석문·캐시에 남지 않게
+    if MH.demo_active():
+        return {"text": "맨아워 실제 추출 데이터가 아직 없어(현재 화면은 시험 데이터) 분석할 수 없습니다. 관리자가 맨아워 PPT 추출을 실행하면 분석할 수 있습니다.",
+                "generated_at": None, "data_key": "demo"}
+    model = MH.get_model()            # 실적 엑셀 mtime(P._perf_cached_mtime)이 채워진 뒤에 키를 계산하려고 먼저 부름
+    data_key = _manhour_data_key()
+    entry = _load_cache().get("manhour")
+    if not force and _fresh(entry, data_key, False, started):
+        return entry
+
+    with _analysis_locks["manhour"]:
+        entry = _load_cache().get("manhour")
+        if _fresh(entry, data_key, force, started):
+            return entry
+
+        metrics = _build_manhour_metrics(model)
+        if not metrics:
+            return {"text": "맨아워 데이터가 없어 분석할 수 없습니다.", "generated_at": None, "data_key": data_key}
+
+        user_message = "다음은 이번 회차 맨아워 데이터의 사전 계산 지표입니다(JSON):\n" + \
+            json.dumps(metrics, ensure_ascii=False, indent=2)
+        text = _call_hchat(_MANHOUR_SYSTEM_PROMPT, user_message, max_tokens=4000)
+
+        entry = {
+            "text": text,
+            "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "data_key": data_key,
+        }
+        _store_entry("manhour", entry)
+        return entry
+
+
+# ──────────────────────────────────────────────────────────────
 # API
 # ──────────────────────────────────────────────────────────────
 @ai_bp.route("/api/ai/finance")
@@ -599,4 +769,14 @@ def api_ai_kpi():
         return jsonify(get_kpi_analysis(force))
     except Exception as e:
         logger.exception("KPI AI 분석 실패")
+        return jsonify({"error": str(e)}), 502
+
+
+@ai_bp.route("/api/ai/manhour")
+def api_ai_manhour():
+    force = request.args.get("force") == "1"
+    try:
+        return jsonify(get_manhour_analysis(force))
+    except Exception as e:
+        logger.exception("맨아워 AI 분석 실패")
         return jsonify({"error": str(e)}), 502

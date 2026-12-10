@@ -22,6 +22,7 @@ from downloads import download_bp
 from ai_insight import ai_bp
 from extract_requests import request_bp
 from secret_mail import secret_mail_bp
+from manhour import manhour_bp
 from auth import (
     is_admin, current_admin, current_user, login as admin_login, login_required_for_api,
     login_required as _login_required, set_login_required,
@@ -57,6 +58,7 @@ app.register_blueprint(download_bp)
 app.register_blueprint(ai_bp)
 app.register_blueprint(request_bp)
 app.register_blueprint(secret_mail_bp)
+app.register_blueprint(manhour_bp)
 
 
 # /api/* 오류는 HTML 오류 페이지·스택트레이스 대신 항상 {ok:false, error} JSON으로(2026-11-04) — 프론트·추출 스크립트가
@@ -577,6 +579,8 @@ def _read_code_conflicts():
 _EXTRACT_SCRIPTS = {
     "finance": "extract_financial_ppt.py",
     "kpi":     "extract_kpi_ppt.py",
+    # 맨아워(2026-12-09) — 같은 PPT의 [내부용③] 맨아워 표. 실패·선택 모드는 아래 _extract_job이 따로 처리
+    "manhour": "extract_manhour_ppt.py",
 }
 # cleanup = 삭제된 파일 정리(2026-12-09) — PPT는 안 열고 원본 폴더에 없는 파일의 행만 지움. 선택·실패 재추출은 정리를 안 해서 따로 둠
 _EXTRACT_MODES = {"incremental", "force", "reset", "failed", "selected", "cleanup"}
@@ -622,6 +626,8 @@ def _run_extract_script(name: str, mode: str, only_list: "str | None" = None) ->
     # mode=selected: 고른 파일은 그 파일 이름으로 남은 기존 행을 지우고 새로 넣음(덮어쓰기) — 열기 실패한 파일은 안 지움(2026-10-19)
     env["EXTRACT_REPLACE_FILE_ROWS"] = "1" if mode == "selected" else "0"
     env["EXTRACT_CLEANUP_ONLY"] = "1" if mode == "cleanup" else "0"
+    # 맨아워만: 실패 재추출은 목록 파일 대신 스크립트가 자기 처리 이력의 '실패' 파일을 다시 읽음
+    env["EXTRACT_FAILED_ONLY"] = "1" if (name == "manhour" and mode == "failed") else "0"
 
     proc = subprocess.Popen(
         [python, str(script)],
@@ -674,6 +680,7 @@ def _write_selected_list(target: str, files: list) -> "tuple[str | None, str]":
     대상 여부·경로는 추출 현황과 같은 폴더 목록 기준(KPI는 깊이 2까지라 재무에만 있는 파일이 있을 수 있음)"""
     import tempfile
     from extract_coverage import coverage, find_path
+    target = "finance" if target == "manhour" else target   # 맨아워는 재무와 같은 PPT 파일들 — 추출 현황의 재무 목록을 기준으로
     data = coverage(force=True)
     if not data.get("ok") or target not in data:
         return None, data.get("error") or "원본 폴더 목록을 못 읽었습니다"
@@ -696,7 +703,9 @@ def _extract_job(targets: list, mode: str, files: "list | None" = None):
     ok_all = True
     cancelled = False
     for t in targets:
-        if mode in ("failed", "selected"):
+        if t == "manhour" and mode == "failed":
+            ok, msg = _run_extract_script(t, mode)   # 목록 없이 — 스크립트가 처리 이력의 '실패' 파일만
+        elif mode in ("failed", "selected"):
             list_path, note = _write_failed_list(t) if mode == "failed" else _write_selected_list(t, files or [])
             if list_path is None:
                 what = "실패 파일" if mode == "failed" else "선택한 파일 중 이 추출 대상"

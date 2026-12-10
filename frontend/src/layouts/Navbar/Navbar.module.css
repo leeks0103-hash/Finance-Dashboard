@@ -20,7 +20,7 @@
 }
 
 /* 내부 콘텐츠 — 본문(.pageContent)과 같은 max-width·좌우 패딩으로 정렬.
-   3분할 그리드(좌 제목 / 중앙 탭 / 우 설정)라 좌·우 폭이 달라도 중앙 탭이 정중앙에 온다 */
+   탭은 제목 바로 오른쪽(왼쪽 묶음), 설정 버튼들만 맨 오른쪽(2026-12-10 — 맨아워 설계 목업의 헤더처럼). 예전엔 3분할(1fr auto 1fr)로 탭이 정중앙이었음 */
 .inner {
   max-width: 1900px;
   margin: 0 auto;
@@ -29,7 +29,8 @@
   padding: 0 28px;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 8px;
   align-items: center;
 }
 
@@ -66,11 +67,12 @@
   transform: translateZ(0);
 }
 
-/* 중앙 — 탭 네비게이션 */
+/* 탭 네비게이션 — 제목 오른쪽에 왼쪽 정렬(클래스 이름 center는 예전 중앙 배치 때 이름). 탭 안쪽 여백이 있어 간격은 제목에서 약 30px */
 .center {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  min-width: 0;
 }
 
 /* 제목 — 다크 바 위 흰 텍스트. 제목 전용 서체(HyundaiSansHead) Medium(500)로 덜 뚱뚱하게.
@@ -437,7 +439,7 @@
 
 /* ─ 태블릿 단계(2026-09-29 통일): 1280 / 1024 / 768. 768 미만(모바일)은 대상 아님 ─ */
 @media (max-width: 1024px) {
-  /* 1fr auto 1fr은 좌·우 칸 폭을 똑같이 잡아서 좁으면 탭이 밀림 → 양옆은 내용만큼, 탭은 남는 칸 가운데 */
+  /* 양옆은 내용만큼, 탭은 남는 칸(제목 오른쪽 왼쪽 정렬) */
   .inner { padding: 0 20px; grid-template-columns: auto 1fr auto; column-gap: 12px; }
   .right { gap: 10px; }
 }

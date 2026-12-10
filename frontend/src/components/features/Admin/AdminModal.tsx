@@ -8,6 +8,7 @@ import PerfUpdatePanel from './PerfUpdatePanel';
 import FinMismatch from './FinMismatch';
 import AdminNotificationPanel from './AdminNotificationPanel';
 import SecretMailPanel from './SecretMailPanel';
+import ManhourPeoplePanel from './ManhourPeoplePanel';
 // 파트별 인원은 관리자 기능에서 뺌(2026-10-29 요청) — 실적 탭 "파트별 인원" 카드 오른쪽 끝의 [인원 입력]에서만(AdminQuickActions). 관리자만 고칠 수 있는 건 그대로
 // import PartHeadcountPanel from './PartHeadcountPanel';
 import styles from './AdminModal.module.css';
@@ -17,7 +18,7 @@ type TabId = AdminTabId;
 // | 'headcount'
 
 const TABS: { id: TabId; label: string; desc: string }[] = [
-  { id: 'data', label: '데이터',        desc: '실적 파일 · PPT 추출 · 재무 불일치' },
+  { id: 'data', label: '데이터',        desc: '실적 파일 · PPT 추출 · 재무 불일치 · 맨아워 명단' },
   { id: 'view', label: '화면·접근',     desc: '공개 범위 · 로그인 요구 · 차트 색상' },
   // 알림 탭(2026-11-05 요청) — 화면·접근과 시크릿 키 메일 사이. 상단 바 종의 [알림 설정]이 이 탭으로 엶(현황은 여기 없고 설정만, 2026-11-06)
   { id: 'alert', label: '알림', desc: '추출 확인 시각 · 빈도' },
@@ -101,11 +102,15 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
                   <Step no={1} title="실적현황 파일" desc="새 실적 엑셀을 넣으면 열 맞추기·계산식 검증 후 자동 반영, 반영 상태·실패 이유 확인">
                     <div className={styles.card}><PerfUpdatePanel /></div>
                   </Step>
-                  <Step no={2} title="PPT 추출" desc="재무·KPI PPT를 다시 읽어 데이터에 반영 · 추출 현황과 안 된 파일 이유">
+                  <Step no={2} title="PPT 추출" desc="재무·KPI·맨아워 PPT를 다시 읽어 데이터에 반영 · 추출 현황과 안 된 파일 이유">
                     <AdminExtractSection extractJob={extractJob} />
                   </Step>
                   <Step no={3} title="재무 불일치" desc="완료 프로젝트의 실적현황 ↔ 재무 이력 매출·직접원가 대조">
                     <FinMismatch inline />
+                  </Step>
+                  {/* 맨아워 탭이 담당자의 팀·파트로 나뉘는데 PPT엔 없어 여기서 채움(2026-12-09 결정 4) */}
+                  <Step no={4} title="맨아워 담당자 명단" desc="맨아워 탭의 팀 → 파트 → 개인 구분 기준 · 팀·파트를 모르는 담당자 채우기, 저장하면 모든 사용자에게 반영">
+                    <div className={styles.card}><ManhourPeoplePanel /></div>
                   </Step>
                 </>
               )}

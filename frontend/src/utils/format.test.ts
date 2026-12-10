@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatWon, formatBillion, formatRate, formatCount, formatEok, formatPctRaw, formatNum, toEokNum2, roundHeadcount, formatHeadcount, thousandWonTitle } from './format';
+import { formatWon, formatBillion, formatRate, formatCount, formatEok, formatPctRaw, formatNum, toEokNum2, roundHeadcount, formatHeadcount, thousandWonTitle, formatBillionOrRaw } from './format';
 
 describe('formatWon', () => {
   it('formats with 원 suffix and locale grouping', () => {
@@ -142,5 +142,23 @@ describe('thousandWonTitle — 천원 단위 값을 정확한 원 단위 툴팁�
     expect(thousandWonTitle(null)).toBeUndefined();
     expect(thousandWonTitle(undefined)).toBeUndefined();
     expect(thousandWonTitle(NaN)).toBeUndefined();
+  });
+});
+
+describe('formatBillionOrRaw (맨아워 W 단축키 — 표 금액 원 단위)', () => {
+  it('raw가 꺼져 있으면 formatBillion과 같다', () => {
+    expect(formatBillionOrRaw(1_234_567_890)).toBe(formatBillion(1_234_567_890));
+    expect(formatBillionOrRaw(1_234_567_890, false)).toBe('12.34억원');
+  });
+
+  it('raw가 켜지면 억/만 축약·버림 없이 실제 원 단위에 콤마', () => {
+    expect(formatBillionOrRaw(1_234_567_890, true)).toBe('1,234,567,890원');
+    expect(formatBillionOrRaw(600_000, true)).toBe('600,000원');
+    expect(formatBillionOrRaw(0, true)).toBe('0원');
+    expect(formatBillionOrRaw(-250_000, true)).toBe('-250,000원');
+  });
+
+  it('값이 없거나 숫자가 아니면 -', () => {
+    expect(formatBillionOrRaw(NaN, true)).toBe('-');
   });
 });

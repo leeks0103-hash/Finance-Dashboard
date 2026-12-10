@@ -1,0 +1,41 @@
+/* 맨아워 표 — 2뎁스 패널·산출 근거·상이 팝업 */
+.center { display: flex; justify-content: center; padding: 18px; }
+.emptyNote { margin: 0; padding: 18px; text-align: center; font-size: 0.84rem; color: var(--text-muted); }
+.muted { color: var(--text-muted); }
+
+/* 참여비율 칸 — 값 옆에 상이 배지(누르면 비교 팝업) */
+.pctCell { display: inline-flex; align-items: center; gap: 6px; }
+.statusBadge { font: inherit; font-size: 0.68rem; font-weight: 500; padding: 1px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: var(--loss-bg); color: var(--loss); border: 1px solid transparent; }
+.statusBadge:hover { border-color: var(--loss); }
+
+/* 참여자 현황 [조회] — 상태와 무관하게 늘 보이는 조용한 버튼(상이 배지와 달리 경고색 아님) */
+.viewBtn { font: inherit; font-size: 0.74rem; padding: 2px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: transparent; color: var(--brand); border: 1px solid var(--border-table); }
+.viewBtn:hover { border-color: var(--brand); background: var(--brand-bg); }
+
+/* 산출 근거 */
+.basis { display: grid; gap: 7px; padding: 12px 16px; font-size: 0.8rem; text-align: left; white-space: normal; background: var(--bg-header); }
+.basis > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.k { color: var(--text-muted); min-width: 96px; }
+.formula { font-family: Consolas, 'Courier New', monospace; font-size: 0.76rem; color: var(--text-sub); background: var(--surface);
+  border: 1px solid var(--border-table); border-radius: 6px; padding: 1px 7px; overflow-wrap: anywhere; }
+.pill { font-size: 0.68rem; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: normal; }
+.pillOk { background: var(--brand-bg); color: var(--brand); }
+.pillBad { background: var(--loss-bg); color: var(--loss); }
+.pillWarn { background: var(--warn-bg); color: var(--warn); }
+
+/* 상이 팝업 표 */
+.diffTable { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.diffTable th { background: var(--bg-header); font-size: 0.74rem; color: var(--text-sub); text-align: center; padding: 8px 10px; border-bottom: 1px solid var(--border-table); white-space: nowrap; }
+.diffTable th small { font-weight: 400; color: var(--text-muted); }
+.diffTable td { padding: 8px 10px; border-bottom: 1px solid var(--border-table); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.diffTable tfoot td { font-weight: 700; background: var(--bg-header); border-top: 1px solid var(--border); border-bottom: 0; }
+.diffRow td { background: var(--loss-bg); }
+.diffNum { color: var(--loss); font-weight: 700; }
+.diffNote { margin: 12px 2px 0; font-size: 0.76rem; color: var(--text-muted); }
+
+/* 1뎁스 표 오른쪽 위 — 모든 사람이 진행한 전체 프로젝트 총 매출·총 경상손익(필터로 안 변하는 기준 값) */
+.allTotals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
+.allTotals b { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.allTotalsWarn { color: var(--loss); }

@@ -3,7 +3,7 @@ import { confirmDialog } from '@/utils/dialog';
 import type { useExtractJob } from '@/hooks/useExtractJob';
 import type { ExtractTarget, ExtractMode } from '@/types/extract.types';
 
-export const EXTRACT_TARGET_LABEL: Record<ExtractTarget, string> = { finance: '재무', kpi: 'KPI' };
+export const EXTRACT_TARGET_LABEL: Record<ExtractTarget, string> = { finance: '재무', kpi: 'KPI', manhour: '맨아워' };
 
 /** 방식 선택 버튼에 나오는 것만 — 'failed'(실패 파일만)는 추출 현황 카드의 버튼으로 따로 실행 */
 /** 'force'(전체)는 버튼째 주석 처리(2026-10-20) — 다시 쓰려면 아래 Exclude에서 빼고 EXTRACT_MODE_INFO 주석 해제 */

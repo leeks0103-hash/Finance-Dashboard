@@ -7,6 +7,7 @@ import FilterPanel  from '@/components/features/FilterPanel';
 import ActionBar    from '@/components/features/ActionBar';
 import PerfFilter   from '@/layouts/PerformanceFilterBar/PerformanceFilterBar';
 import PerfUpdateNote from '@/components/features/PerfUpdateNote';
+import ManhourFilter from '@/layouts/ManhourFilterBar';
 import styles from './TabLayout.module.css';
 
 import type { TabId } from '@/components/ui/TabNav/TabNav';
@@ -15,6 +16,7 @@ const FinancePage      = lazy(() => import('@/pages/Finance'));
 const KpiPage          = lazy(() => import('@/pages/Kpi'));
 const PerformancePage  = lazy(() => import('@/pages/Performance'));
 const SatisfactionPage = lazy(() => import('@/pages/Satisfaction'));
+const ManhourPage      = lazy(() => import('@/pages/Manhour'));
 
 const TabLayout = () => {
   useChartTheme();
@@ -26,6 +28,7 @@ const TabLayout = () => {
   const isFinance    = activeTab === 'finance';
   const isKpi        = activeTab === 'kpi';
   const isPerformance = activeTab === 'performance';
+  const isManhour    = activeTab === 'manhour';
 
   const [mounted, setMounted] = useState<Set<TabId>>(() => new Set([pathToTab(location.pathname)]));
   useEffect(() => {
@@ -55,6 +58,8 @@ const TabLayout = () => {
               <PerfUpdateNote />
             </div>
           )}
+          {/* 맨아워 — 연도 · 팀/파트 칩 · 담당자 검색, 오른쪽 끝 데이터 기준 표시(2026-12-09) */}
+          {isManhour && <ManhourFilter />}
         </div>
       )}
 
@@ -79,6 +84,15 @@ const TabLayout = () => {
         <div className={styles.pageContent} style={show('finance')}>
           <Suspense fallback={null}>
             <FinancePage />
+          </Suspense>
+        </div>
+      )}
+
+      {/* ── 맨아워 — 첫 방문 후 keep-mount ── */}
+      {mounted.has('manhour') && (
+        <div className={styles.pageContent} style={show('manhour')}>
+          <Suspense fallback={null}>
+            <ManhourPage />
           </Suspense>
         </div>
       )}
