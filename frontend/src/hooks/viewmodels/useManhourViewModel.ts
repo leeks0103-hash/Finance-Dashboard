@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ChartOptions } from 'chart.js';
-import { useManhourPersonPage, useManhourSummary } from '@/hooks/useManhourData';
+import { useManhourOptions, useManhourPersonPage, useManhourSummary } from '@/hooks/useManhourData';
 import { useDebouncedSearch } from '@/hooks/useDebouncedSearch';
 import { useServerSort } from '@/hooks/useServerSort';
 import { useChartPalette } from '@/hooks/useChartPalette';
@@ -9,6 +9,7 @@ import { useReactPagination } from '@/lib/pagination';
 import { useManhourStore } from '@/store/manhour.store';
 import { useUiStore } from '@/store';
 import { makeBarOptions } from '@/utils/chartOptions';
+import { isAllSelected } from '@/utils/array';
 import { getChartTheme } from '@/utils/chartColors';
 import { formatBillion, formatHeadcount, wonTitle } from '@/utils/format';
 import { buildServerPagination } from './serverTableProps';
@@ -80,7 +81,7 @@ const LEVEL_TITLE: Record<ManhourLevel, string> = {
 };
 const LEVEL_HINT: Record<ManhourLevel, string> = {
   team: '막대를 누르면 위 팀 칩이 그 팀으로 바뀌고, 파트별로 내려갑니다',
-  part: '막대를 누르면 위 파트 칩이 그 파트로 바뀌고, 개인별로 내려갑니다',
+  part: '막대를 누르면 위 파트 칩이 그 파트 하나로 바뀌고, 개인별로 내려갑니다',
   person: '막대를 누르면 그 담당자가 선택됩니다',
   project: '선택한 담당자가 참여한 프로젝트별 담당 매출·경상손익입니다 — 담당자 선택을 풀면 집계로 돌아갑니다',
 };
@@ -115,15 +116,20 @@ export const reconText = (r: ManhourSummary['chart']['recon']) => {
 export const useManhourViewModel = () => {
   const year = useManhourStore(s => s.year);
   const team = useManhourStore(s => s.team);
-  const part = useManhourStore(s => s.part);
+  const selectedParts = useManhourStore(s => s.parts);
   const who  = useManhourStore(s => s.who);
   const setTeam  = useManhourStore(s => s.setTeam);
-  const setPart  = useManhourStore(s => s.setPart);
+  const setScope = useManhourStore(s => s.setScope);
   const setWho   = useManhourStore(s => s.setWho);
   const clearWho = useManhourStore(s => s.clearWho);
 
   // 연도가 맞춰지기 전(빈 값)엔 요청하지 않음 — 필터바가 최신 연도로 맞춘 뒤 한 번에 불러옴
-  const filter: ManhourFilter = useMemo(() => ({ year, team, part, who }), [year, team, part, who]);
+  // 파트는 전부 켜졌으면 필터 없음(안 보냄), 일부만 켰을 때 그 목록을 보냄 — 경영실적 칩과 같은 규칙. 아무것도 안 켰어도 필터 없음
+  const { data: options } = useManhourOptions(year);
+  const partsByTeam = options?.parts_by_team;
+  const allParts = useMemo(() => [...new Set(Object.values(partsByTeam ?? {}).flat())], [partsByTeam]);
+  const partFilter = useMemo(() => (isAllSelected(selectedParts, allParts) ? [] : selectedParts), [selectedParts, allParts]);
+  const filter: ManhourFilter = useMemo(() => ({ year, team, parts: partFilter, who }), [year, team, partFilter, who]);
   const ready = !!year;
   const summaryQ = useManhourSummary(filter, ready);
 
@@ -131,7 +137,7 @@ export const useManhourViewModel = () => {
   const pagination = useReactPagination(20);
   const sort = useServerSort(pagination.resetToFirstPage, 'manhour-person');
   const search = useDebouncedSearch(350);
-  const filterKey = `${year}|${team}|${part}|${who}`;
+  const filterKey = `${year}|${team}|${partFilter.join(',')}|${who}`;
   const [prevKey, setPrevKey] = useState(filterKey);
   if (prevKey !== filterKey) { setPrevKey(filterKey); pagination.resetToFirstPage(); }   // 필터가 바뀌면 1쪽으로
   const pageQ = useManhourPersonPage(filter, {
@@ -191,10 +197,10 @@ export const useManhourViewModel = () => {
       labels,
       // 막대 길이는 억 단위 숫자, 표시 글자는 억 둘째 자리 버림(기존 방식)
       datasets: [
-        { label: '담당 매출', data: rows.map(r => toEok(r.rev)), backgroundColor: palette.revenue, borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72 },
+        { label: '담당 매출', data: rows.map(r => toEok(r.rev)), backgroundColor: palette.revenue, borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72, maxBarThickness: 30 },
         // 직접원가 주석 처리(2026-12-10) — { label: '담당 직접원가', data: rows.map(r => toEok(r.dc)), backgroundColor: palette.cost, ... }
         // 경상손익은 음수일 수 있음 — 막대 색은 이익 = gain(초록), 손실 = loss(빨강). 예전엔 profit(매출 revenue와 같은 Hyundai Blue)이라 두 막대가 구분되지 않았음(2026-12-10)
-        { label: '담당 경상손익', data: rows.map(r => toEok(r.profit)), backgroundColor: rows.map(r => ((r.profit ?? 0) < 0 ? palette.loss : palette.gain)), borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72 },
+        { label: '담당 경상손익', data: rows.map(r => toEok(r.profit)), backgroundColor: rows.map(r => ((r.profit ?? 0) < 0 ? palette.loss : palette.gain)), borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72, maxBarThickness: 30 },
       ],
       options,
       /** 막대 줄 수에 맞춘 차트 높이(px) — 줄이 적어도 너무 작지 않게 */
@@ -208,8 +214,8 @@ export const useManhourViewModel = () => {
     if (!chart) return;
     const row = chart.rows[chart.labels.indexOf(label)];
     if (!row) return;
-    if (chart.level === 'team') setTeam(row.team);
-    else if (chart.level === 'part') setPart(row.part);
+    if (chart.level === 'team') setTeam(row.team, partsByTeam?.[row.team] ?? []);
+    else if (chart.level === 'part') setScope(row.team, [row.part]);
     else if (chart.level === 'person') setWho(row.key, row.team, row.part);
   };
 

@@ -30,13 +30,14 @@ const ManhourFilterBar = () => {
     <div className={styles.panel}>
       <FilterSelect label="연도" value={vm.year} onChange={vm.setYear} options={vm.years} allLabel={null} ariaLabel="연도" width={84} />
 
+      {/* 팀·파트 칩은 경영실적 필터바와 같은 규칙 — "전체"는 모든 파트가 켜졌을 때만 켜지고, 파트는 여러 개를 켜고 끌 수 있음 */}
       <div className={styles.field}>
         <span className={styles.label}>팀</span>
         <div className={styles.group}><div className={styles.chips}>
           {!vm.ready && TEAM_SKELETON.map(w => <Skeleton key={w} className={styles.chipSkeleton} style={{ width: w }} />)}
           {vm.ready && <>
-            <FilterChip label="전체" checked={!vm.team} onChange={() => vm.setTeam('')} />
-            {vm.teams.map(t => <FilterChip key={t} label={t} checked={vm.team === t} onChange={() => vm.setTeam(vm.team === t ? '' : t)} />)}
+            <FilterChip label="전체" checked={!vm.team && vm.allPartsSelected} onChange={() => vm.handleTeamChange('')} />
+            {vm.teams.map(t => <FilterChip key={t} label={t} checked={vm.team === t} onChange={() => vm.handleTeamChange(t)} />)}
           </>}
         </div></div>
       </div>
@@ -45,8 +46,8 @@ const ManhourFilterBar = () => {
         <span className={styles.label}>파트</span>
         <div className={styles.group}><div className={styles.chips}>
           {vm.ready && <>
-            <FilterChip label="전체" checked={!vm.part} onChange={() => vm.setPart('')} />
-            {vm.parts.map(x => <FilterChip key={x} label={x} checked={vm.part === x} onChange={() => vm.setPart(vm.part === x ? '' : x)} />)}
+            <FilterChip label="전체" checked={vm.allPartsSelected} onChange={vm.toggleAllParts} />
+            {vm.parts.map(x => <FilterChip key={x} label={x} checked={vm.partOn(x)} onChange={() => vm.togglePart(x)} />)}
           </>}
         </div></div>
       </div>

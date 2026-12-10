@@ -23,7 +23,7 @@ const type = (v: string) => { fireEvent.focus(box()); fireEvent.change(box(), { 
 
 describe('담당자 이름 검색 — 키보드', () => {
   beforeEach(() => {
-    useManhourStore.setState({ year: '2026', team: 'SW 기술교육팀', part: '', who: '' });
+    useManhourStore.setState({ year: '2026', team: 'SW 기술교육팀', parts: ['SW'], initialized: true, who: '' });
   });
 
   it('검색어를 넣고 Enter를 누르면 맨 위 사람이 골라진다', () => {
@@ -46,7 +46,7 @@ describe('담당자 이름 검색 — 키보드', () => {
     render(<ManhourFilterBar />);
     type('태양');
     fireEvent.keyDown(box(), { key: 'Enter' });
-    expect(useManhourStore.getState()).toMatchObject({ who: '손태양', team: '기획팀', part: 'PM' });
+    expect(useManhourStore.getState()).toMatchObject({ who: '손태양', team: '기획팀', parts: ['PM'] });
   });
 
   it('한글을 조합하는 중의 Enter는 글자 확정용이라 사람을 고르지 않는다', () => {
@@ -98,5 +98,55 @@ describe('담당자 이름 검색 — 키보드', () => {
     type('손');
     fireEvent.keyDown(box(), { key: 'Escape', isComposing: true });
     expect(box().value).toBe('손');
+  });
+});
+
+describe('팀·파트 칩 — 경영실적 필터바와 같은 규칙', () => {
+  // 칩은 aria-pressed 버튼. "전체"는 팀 줄(0)·파트 줄(1)에 하나씩
+  const btn = (name: string, nth = 0) => screen.getAllByRole('button', { name })[nth];
+  const on = (name: string, nth = 0) => btn(name, nth).getAttribute('aria-pressed') === 'true';
+  const state = () => useManhourStore.getState();
+  beforeEach(() => {
+    useManhourStore.setState({ year: '2026', team: '', parts: [], initialized: false, who: '' });
+  });
+
+  it('처음엔 파트가 전부 켜지고 팀·파트 "전체"가 켜진다', () => {
+    render(<ManhourFilterBar />);
+    expect(state()).toMatchObject({ initialized: true, team: '' });
+    expect([...state().parts].sort()).toEqual(['PM', 'SW']);
+    expect(on('전체', 0)).toBe(true);
+    expect(on('전체', 1)).toBe(true);
+    expect(on('SW')).toBe(true);
+  });
+
+  it('팀 칩을 누르면 그 팀 파트만 켜지고, 파트 칩은 여러 개를 켜고 끌 수 있다', () => {
+    render(<ManhourFilterBar />);
+    fireEvent.click(btn('기획팀'));
+    expect(state()).toMatchObject({ team: '기획팀', parts: ['PM'] });
+    expect(on('기획팀')).toBe(true);
+    expect(on('전체', 0)).toBe(false);                  // 파트가 전부 켜진 게 아니라 "전체"는 꺼짐
+    fireEvent.click(btn('SW'));                         // PM에 SW를 더해 켬 → 파트 여러 개, 어느 팀과도 같지 않아 팀 표시는 풀림
+    expect([...state().parts].sort()).toEqual(['PM', 'SW']);
+    expect(state().team).toBe('');
+    expect(on('전체', 0)).toBe(true);                   // 다시 전부 켜졌으니 "전체"
+    fireEvent.click(btn('PM'));                         // 끄기
+    expect(state().parts).toEqual(['SW']);
+  });
+
+  it('파트 선택이 한 팀의 파트와 같아지면 그 팀 칩이 켜진다', () => {
+    render(<ManhourFilterBar />);
+    fireEvent.click(btn('전체', 1));                    // 파트 "전체"를 눌러 전부 끔
+    expect(state().parts).toEqual([]);
+    fireEvent.click(btn('SW'));
+    expect(state()).toMatchObject({ team: 'SW 기술교육팀', parts: ['SW'] });
+    expect(on('SW 기술교육팀')).toBe(true);
+  });
+
+  it('파트 "전체"를 누르면 전부 끄고, 다시 누르면 전부 켠다', () => {
+    render(<ManhourFilterBar />);
+    fireEvent.click(btn('전체', 1));
+    expect(state().parts).toEqual([]);
+    fireEvent.click(btn('전체', 1));
+    expect([...state().parts].sort()).toEqual(['PM', 'SW']);
   });
 });

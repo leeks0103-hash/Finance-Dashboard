@@ -288,6 +288,29 @@ def test_summary_levels_follow_team_and_part_filters(api):
     assert s["level"] == "project" and {r["label"] for r in s["chart"]["rows"]} == {"혁신융합대학", "기술 콘텐츠"}
 
 
+def test_part_filter_takes_several_parts_and_the_level_follows_the_chips(api):
+    # 파트 칩 여러 개(경영실적과 같은 다중 선택, 2026-12-10) — part를 반복해서 받음
+    s = api("/api/manhour/summary", year="2026", part=["PM", "SW"])
+    assert s["level"] == "part"                                         # 파트 여럿 → 파트별(팀 없이도)
+    assert {r["label"] for r in s["chart"]["rows"]} == {"1팀 · PM", "2팀 · SW"}
+    assert {c["person"] for c in s["persons"]} == set(PEOPLE)
+    s = api("/api/manhour/summary", year="2026", part=["PM"])           # 파트 하나 → 개인별
+    assert s["level"] == "person" and {r["label"] for r in s["chart"]["rows"]} == {"최성현", "김덕기"}
+    s = api("/api/manhour/summary", year="2026", part=["PM"], who="최성현")
+    assert s["level"] == "project"                                      # 담당자가 우선
+    d = api("/api/manhour/data", year="2026", part=["PM", "SW"], page_size=50)
+    assert {r["person"] for r in d["data"]} == set(PEOPLE)
+    d = api("/api/manhour/data", year="2026", part=["SW"], page_size=50)
+    assert {r["person"] for r in d["data"]} == {"이권성", "어정인"}
+
+
+def test_filter_lines_still_accepts_a_single_part_string():
+    lines = [{"year": "2026", "team": "1팀", "part": "PM", "person": "가"}, {"year": "2026", "team": "2팀", "part": "SW", "person": "나"}]
+    assert [l["person"] for l in mh.filter_lines(lines, part="SW")] == ["나"]
+    assert [l["person"] for l in mh.filter_lines(lines, part=["PM", "SW"])] == ["가", "나"]
+    assert len(mh.filter_lines(lines, part=[])) == 2 and len(mh.filter_lines(lines, part="")) == 2
+
+
 def test_summary_kpis_for_scope_and_for_person(api):
     k = api("/api/manhour/summary", year="2026")["kpis"]
     assert k["mode"] == "scope" and k["revenue"] == 7_000_000 and k["profit"] == 1_300_000   # 6,000,000 + 1,000,000 / 1,200,000 + 100,000

@@ -14,8 +14,9 @@ interface Props {
   onPick: (label: string) => void;
 }
 
-/** 집계 차트 영역의 최대 높이(px) — 막대 줄 수에 맞춘 높이가 이보다 크면 스크롤 */
-export const CHART_MAX_H = 480;
+/** 집계 차트 영역의 **고정** 높이(px) — 막대를 눌러 팀 → 파트 → 개인 → 프로젝트로 내려갈 때마다 막대 수가 달라져도 아래 카드·표가 위아래로 밀리지 않게(2026-12-10 요청).
+ *  막대가 적으면 이 높이를 꽉 채우고(막대 굵기는 maxBarThickness로 제한), 많으면 이 안에서 스크롤 */
+export const CHART_H = 400;
 
 const RECON_BADGE = { ok: '일치', bad: '불일치', partial: '범위 합계' } as const;
 
@@ -34,10 +35,10 @@ const ManhourChartSection = ({ title, hint, labels, datasets, options, height, r
         {empty ? (
           <p className={styles.emptyText}>이 범위에 해당하는 데이터가 없습니다.</p>
         ) : (
-          // 막대가 많아도(프로젝트 30·100개) 차트 영역은 일정 높이까지만 — 넘치면 이 안에서 스크롤(위가 담당 매출 큰 순)
-          <div className={`${styles.chartScroll} ${height > CHART_MAX_H ? styles.chartScrollOn : ''}`} tabIndex={height > CHART_MAX_H ? 0 : undefined}
-            aria-label={height > CHART_MAX_H ? `${title} — 스크롤 영역` : undefined}>
-            <div style={{ height }}>
+          // 영역 높이는 늘 CHART_H — 막대가 많으면(프로젝트 30·100개) 이 안에서 스크롤(위가 담당 매출 큰 순), 적으면 영역을 채움
+          <div className={`${styles.chartScroll} ${height > CHART_H ? styles.chartScrollOn : ''}`} style={{ height: CHART_H }} tabIndex={height > CHART_H ? 0 : undefined}
+            aria-label={height > CHART_H ? `${title} — 스크롤 영역` : undefined}>
+            <div style={{ height: Math.max(height, CHART_H) }}>
               <BarChart labels={labels} datasets={datasets} horizontal options={options} onClick={label => onPick(label)} />
             </div>
           </div>

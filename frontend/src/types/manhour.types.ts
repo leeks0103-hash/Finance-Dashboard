@@ -8,7 +8,8 @@ export type ManhourStatus = 'ok' | 'share_diff' | 'pct_sum' | 'no_finance' | 'ba
 export interface ManhourFilter {
   year: string;
   team: string;
-  part: string;
+  /** 켜진 파트 칩 — 비면 파트 필터 없음(전부 켜진 경우도 안 보냄). 여러 개면 서버에 part를 반복해서 보냄 */
+  parts: string[];
   /** 담당자 정확한 이름 — 비면 선택 안 함 */
   who: string;
 }

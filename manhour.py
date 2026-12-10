@@ -501,10 +501,18 @@ def get_model() -> dict:
 # =========================================
 # 집계
 # =========================================
-def filter_lines(lines: list, year: str = "", team: str = "", part: str = "", who: str = "") -> list:
+def _as_parts(part) -> list:
+    """파트 필터 — 문자열 하나(예전 방식)·목록(칩 여러 개 선택, 2026-12-10) 모두 받아 빈 값을 뺀 목록으로. 빈 목록 = 파트 필터 없음."""
+    if isinstance(part, str):
+        return [part] if part else []
+    return [p for p in (part or []) if p]
+
+
+def filter_lines(lines: list, year: str = "", team: str = "", part="", who: str = "") -> list:
+    parts = set(_as_parts(part))
     return [l for l in lines
             if (not year or l["year"] == year) and (not team or l["team"] == team)
-            and (not part or l["part"] == part) and (not who or l["person"] == who)]
+            and (not parts or l["part"] in parts) and (not who or l["person"] == who)]
 
 
 def _rate(profit, revenue):
@@ -624,8 +632,10 @@ def aggregate_people(lines: list, projects: dict) -> list:
     return [aggregate_person(ls, projects) for ls in by_person.values()]
 
 
-def _chart_level(team: str, part: str, who: str) -> str:
-    return "project" if who else "person" if part else "part" if team else "team"
+def _chart_level(team: str, part, who: str) -> str:
+    """집계 단위 — 담당자 → 프로젝트별, 파트 하나만 → 개인별, 파트 여럿(또는 팀 선택) → 파트별, 그 외(전체) → 팀별. 경영실적과 같은 칩 규칙(파트 다중 선택)을 따름"""
+    parts = _as_parts(part)
+    return "project" if who else "person" if len(parts) == 1 else "part" if parts or team else "team"
 
 
 def chart_rows(lines: list, projects: dict, level: str, team: str) -> list:
@@ -747,7 +757,7 @@ def project_basis(line: dict, proj: dict) -> dict:
 # =========================================
 def _args():
     return (request.args.get("year", "").strip(), request.args.get("team", "").strip(),
-            request.args.get("part", "").strip(), request.args.get("who", "").strip())
+            [p.strip() for p in request.args.getlist("part") if p.strip()], request.args.get("who", "").strip())
 
 
 def _updated_at() -> str:
