@@ -104,6 +104,39 @@ def test_person_participation_is_revenue_weighted_not_a_simple_average():
     assert agg["period_start"] == "2026-04-20" and agg["period_end"] == "2026-06-20"
 
 
+def test_person_participation_simple_average_is_a_separate_value_excluding_projects_without_perf():
+    # 가중평균(pct_weighted)과 별개의 비교용 단순 평균 — 프로젝트별 참여비율을 프로젝트 수로 나눔, 실적 없는 프로젝트는 분모에서도 뺌
+    rows = [row("H99A", "최성현", 5, 50), row("H99A", "김덕기", 5, 50), row("H99B", "최성현", 1, 10, file="b.pptx"), row("H99B", "김덕기", 9, 90, file="b.pptx"),
+            row("H99C", "최성현", 1, 3, file="c.pptx"), row("H99C", "김덕기", 1, 97, file="c.pptx")]
+    f = fin(("H99A", "2026", "착수", 1000, 100, "a"), ("H99B", "2026", "착수", 3000, 300, "b"))      # H99C는 실적 없음
+    m = model(rows, f)
+    agg = mh.aggregate_person([l for l in m["lines"] if l["person"] == "최성현"], m["projects"])
+    assert agg["pct_simple"] == 30.0 and agg["pct_weighted"] == 20.0   # (50 + 10) ÷ 2 vs 800 ÷ 4000
+    assert agg["projects"] == 3                                        # 참여 프로젝트 수에는 실적 없는 것도 셈
+
+
+def test_person_participation_simple_average_adds_two_lines_of_the_same_project_and_is_none_without_perf():
+    rows = [row("H99A", "최성현", 3, 30), row("H99A", "최성현", 1, 20, task="다른 과업"), row("H99A", "김덕기", 6, 50),
+            row("H99X", "김덕기", 1, 100, file="x.pptx")]
+    m = model(rows, fin(("H99A", "2026", "착수", 1000, 100, "a")))
+    assert mh.aggregate_person([l for l in m["lines"] if l["person"] == "최성현"], m["projects"])["pct_simple"] == 50.0   # 한 프로젝트에 줄 둘 → 30 + 20
+    assert mh.aggregate_person([l for l in m["lines"] if l["project_key"] == "H99X"], m["projects"])["pct_simple"] is None
+
+
+def test_person_share_simple_average_differs_from_participation_only_where_share_differs_and_is_none_when_mm_missing():
+    # 맨아워 비중 단순 평균 — 프로젝트 A는 참여비율=비중(50/50), B는 참여비율 10 ↔ 비중 20(1:4)
+    rows = [row("H99A", "최성현", 5, 50), row("H99A", "김덕기", 5, 50), row("H99B", "최성현", 2, 10, file="b.pptx"), row("H99B", "김덕기", 8, 90, file="b.pptx")]
+    f = fin(("H99A", "2026", "착수", 1000, 100, "a"), ("H99B", "2026", "착수", 3000, 300, "b"))
+    m = model(rows, f)
+    agg = mh.aggregate_person([l for l in m["lines"] if l["person"] == "최성현"], m["projects"])
+    assert agg["pct_simple"] == 30.0 and agg["share_simple"] == 35.0   # (50 + 10) ÷ 2 vs (50 + 20) ÷ 2
+    assert agg["share_weighted"] == round((500 + 600) / 4000 * 100, 2)   # 가중평균은 따로: 1100 ÷ 4000
+    rows[1]["맨아워"] = ""                                              # 참여자 한 명의 맨아워가 비면 비중을 못 구함 → 일부만 평균내지 않고 None
+    m2 = model(rows, f)
+    agg2 = mh.aggregate_person([l for l in m2["lines"] if l["person"] == "최성현"], m2["projects"])
+    assert agg2["share_simple"] is None
+
+
 def test_person_row_has_total_project_revenue_and_profit_without_applying_ratio():
     """1뎁스 '총 프로젝트 매출·경상손익' = 참여한 프로젝트 자체의 총매출·경상손익 합(참여비율·맨아워 미적용). 개인 담당 값과 나란히 비교하려는 값."""
     rows = [row("H99A", "최성현", 5, 50), row("H99A", "김덕기", 5, 50), row("H99B", "최성현", 1, 10, file="b.pptx"), row("H99B", "김덕기", 9, 90, file="b.pptx")]

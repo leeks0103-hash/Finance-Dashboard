@@ -144,7 +144,11 @@ export interface ManhourPersonRow {
   mm_sum: number | null;
   /** 맨아워 비율(가중평균) = Σ담당 매출(맨아워 기준) ÷ Σ참여 프로젝트 총매출 — 맨아워 기준을 못 구하면 null */
   share_weighted: number | null;
+  /** 맨아워 비율 단순 평균(비교용) = 프로젝트별 맨아워 비중의 평균 — 매출 가중 없음, 맨아워 비중을 못 구한 프로젝트가 있으면 null */
+  share_simple: number | null;
   pct_weighted: number | null;
+  /** 참여비율 단순 평균(비교용) = 프로젝트별 참여비율의 평균 — 매출 가중 없음, 실적 매출이 없는 프로젝트는 제외 */
+  pct_simple: number | null;
   /** 참여한 프로젝트 자체의 총매출·경상손익 합(참여비율·맨아워 미적용) — 실적에 없는 프로젝트는 빠지고 전부 없으면 null */
   total_rev: number | null;
   total_profit: number | null;

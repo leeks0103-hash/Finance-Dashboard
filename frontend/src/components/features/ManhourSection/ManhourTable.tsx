@@ -46,13 +46,14 @@ const ManhourTable = ({ allProjects, rows, isLoading, isFetching, year, autoExpa
     ch.accessor('part', { header: '파트', size: 100 }),
     ch.accessor('person', {
       header: '담당자', size: 120,   // 복사 글자(CopyText)는 뺌 — 이름은 복사할 값이 아님(2026-12-10 요청)
-      meta: {
-        cellBadges: r => r.share_diff_projects > 0
-          ? [{ tone: 'danger' as const, label: `${r.share_diff_projects}건 상이`, title: `맨아워 비중과 참여비율이 다른 프로젝트 ${r.share_diff_projects}건 — 행을 펼쳐 확인하세요` }]
-          : r.bad_projects > 0
-            ? [{ tone: 'danger' as const, label: `${r.bad_projects}건 확인`, title: `검증에 걸린 프로젝트 ${r.bad_projects}건 — 행을 펼쳐 확인하세요` }]
-            : undefined,
-      },
+      // 이름 옆 "N건 상이"·"N건 확인" 배지는 프로토타입에서 뺌(2026-12-10 요청) — 복구하려면 아래 주석 해제. 상태는 2뎁스 배지·산출 근거에서 계속 보임
+      // meta: {
+      //   cellBadges: r => r.share_diff_projects > 0
+      //     ? [{ tone: 'danger' as const, label: `${r.share_diff_projects}건 상이`, title: `맨아워 비중과 참여비율이 다른 프로젝트 ${r.share_diff_projects}건 — 행을 펼쳐 확인하세요` }]
+      //     : r.bad_projects > 0
+      //       ? [{ tone: 'danger' as const, label: `${r.bad_projects}건 확인`, title: `검증에 걸린 프로젝트 ${r.bad_projects}건 — 행을 펼쳐 확인하세요` }]
+      //       : undefined,
+      // },
     }),
     ch.accessor('projects', { header: '참여 프로젝트', size: 118, cell: i => `${i.getValue()}건` }),
     ch.accessor('period_start', {
@@ -69,10 +70,22 @@ const ManhourTable = ({ allProjects, rows, isLoading, isFetching, year, autoExpa
       meta: { formatTitle: pctTitle },
       cell: i => (i.getValue() == null ? '-' : `${i.getValue()}%`),
     }),
+    // 맨아워 비율 단순 평균(비교용, 2026-12-10 요청) — 프로젝트별 맨아워 비중을 프로젝트 수로 나눈 값, 가중평균과 구분하려고 빨간 글씨
+    ch.accessor('share_simple', {
+      header: '프로젝트 맨아워 비율 (단순 평균)', size: 190,
+      meta: { formatTitle: pctTitle },
+      cell: i => (i.getValue() == null ? '-' : <span className={styles.redCol}>{i.getValue()}%</span>),
+    }),
     ch.accessor('pct_weighted', {
       header: '프로젝트 참여비율', size: 146,
       meta: { formatTitle: pctTitle },
       cell: i => (i.getValue() == null ? '-' : `${i.getValue()}%`),
+    }),
+    // 참여비율 단순 평균(비교용, 2026-12-10 요청) — 프로젝트별 참여비율을 프로젝트 수로 나눈 값. 위 가중평균과 다르다는 걸 알리려고 빨간 글씨
+    ch.accessor('pct_simple', {
+      header: '프로젝트 참여비율 (단순 평균)', size: 176,
+      meta: { formatTitle: pctTitle },
+      cell: i => (i.getValue() == null ? '-' : <span className={styles.redCol}>{i.getValue()}%</span>),
     }),
     // 금액 4열 — 참여한 모든 프로젝트의 합계. '프로젝트'는 참여비율·맨아워를 적용하지 않은 프로젝트 자체의 총액, '개인'은 그 사람 몫(×참여비율)이라
     // 이름에 둘을 드러내 구분(2026-12-10). 총 프로젝트 매출 × 프로젝트 참여비율(가중평균) = 개인 총 담당 매출. 직접원가는 프로젝트마다 비율이 달라 합계로는 딱 안 떨어짐(2뎁스에서 프로젝트별로 맞음)
@@ -119,7 +132,7 @@ const ManhourTable = ({ allProjects, rows, isLoading, isFetching, year, autoExpa
         emptyIcon="search"
         emptyTitle="검색 결과 없음"
         emptyDescription="다른 검색어나 필터 조건을 시도해보세요."
-        storageKey="manhour-person-table-v6"
+        storageKey="manhour-person-table-v8"
         sizeVersion={1}
         visibilityVersion={1}
         expandableRow={{

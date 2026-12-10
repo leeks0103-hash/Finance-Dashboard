@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useExtractCoverage } from '@/hooks/useExtractCoverage';
 import { useDataHealth } from '@/hooks/useDataHealth';
+import { useFinMismatch } from '@/hooks/useFinMismatch';
 import type { CoverageStatus, ExtractTarget } from '@/types/extract.types';
 import styles from './ExtractFilePicker.module.css';
 
@@ -39,6 +40,7 @@ interface Props {
 const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => {
   const { data, isLoading } = useExtractCoverage(true, undefined);
   const { data: health } = useDataHealth();
+  const { rows: finMismatch } = useFinMismatch(true);   // 실적 ↔ 재무 이력 금액이 다른 완료 프로젝트 — 그 재무 보고서 파일도 다시 확인할 대상(2026-12-10)
   const [query, setQuery] = useState('');
   // 처음 열 때 이미 골라져 있던 파일(노란 "!"의 [N개 선택 추출로 열기]·추출 현황에서 체크해 온 파일)은 목록 맨 위로(2026-11-05 요청).
   // 열린 뒤에 직접 체크하는 파일은 자리를 안 옮김 — 클릭할 때마다 목록이 뛰지 않게 처음 값만 기억
@@ -58,8 +60,10 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
       if (!c.pending) for (const f of c.files) add(f, `코드 충돌(${c.source} ${c.code})`);
     }
     for (const a of health?.finished_anomalies ?? []) add(a.filename, '완료 보고에 매출·직접원가 외 값');
+    // 재무 불일치 — PPT 값이 틀렸을 수도, 실적 엑셀이 틀렸을 수도 있어 "수정 필요"가 아니라 "확인 필요"로 표기
+    for (const r of finMismatch) add(r.fin_filename, `실적 ↔ 재무 이력 금액 상이(${r.project_code}) — PPT 또는 실적 엑셀 확인`);
     return m;
-  }, [health]);
+  }, [health, finMismatch]);
 
   const rows = useMemo<Row[]>(() => {
     const map = new Map<string, Row>();

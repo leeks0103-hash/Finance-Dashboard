@@ -7,7 +7,7 @@ import type { ManhourPersonRow } from '@/types/manhour.types';
 // 1뎁스 표 — 서버 없이. 2뎁스(펼침)는 열리지 않으니 쿼리 훅은 호출되지 않는다
 const row = {
   person: '최성현', team: '1팀', part: 'PM', projects: 2, period_start: '2026-04-01', period_end: '2026-06-30',
-  mm_sum: 4, share_weighted: 18.3, pct_weighted: 20, total_rev: 7_000_000, rev: 900_000, rev_mm: 1_000_000,
+  mm_sum: 4, share_weighted: 18.3, share_simple: 19.4, pct_weighted: 20, pct_simple: 17.5, total_rev: 7_000_000, rev: 900_000, rev_mm: 1_000_000,
   total_profit: 1_300_000, profit: 150_000, profit_mm: 180_000, profit_rate: 16.67, bad_projects: 1, share_diff_projects: 1,
 } as unknown as ManhourPersonRow;
 
@@ -33,11 +33,24 @@ describe('ManhourTable 1뎁스', () => {
       expect(at(h), h).toBeGreaterThanOrEqual(0);
     }
     expect(at('프로젝트 맨아워 비율')).toBe(at('맨아워 합계') + 1);          // 맨아워 합계 바로 옆
-    expect(at('프로젝트 참여비율')).toBe(at('프로젝트 맨아워 비율') + 1);
+    expect(at('프로젝트 참여비율')).toBe(at('프로젝트 맨아워 비율') + 2);       // 사이에 맨아워 비율 단순 평균(빨강) 열
     expect(heads.some(h => h.includes('손익률'))).toBe(false);               // 손익률 열은 주석 처리
     const cells = [...screen.getByText('최성현').closest('tr')!.querySelectorAll('td')].map(td => td.textContent);
     expect(cells).toContain('18.3%');
     expect(cells).toContain('20%');
+  });
+
+  it('참여비율 단순 평균 열이 가중평균 열 바로 뒤에 빨간 글씨로 나온다', () => {
+    render(<ManhourTable {...props()} />);
+    const heads = [...document.querySelectorAll('th')].map(th => th.textContent ?? '');
+    const w = heads.findIndex(h => h.includes('프로젝트 참여비율') && !h.includes('단순'));
+    expect(heads.findIndex(h => h.includes('프로젝트 참여비율 (단순 평균)'))).toBe(w + 1);
+    const red = screen.getByText('17.5%');
+    expect(red.className).toContain('redCol');
+    expect(screen.getByText('20%').className).not.toContain('redCol');   // 가중평균 열은 그대로
+    expect(heads.findIndex(h => h.includes('맨아워 비율 (단순 평균)'))).toBe(heads.findIndex(h => h.includes('프로젝트 맨아워 비율') && !h.includes('단순')) + 1);
+    expect(screen.getByText('19.4%').className).toContain('redCol');
+    expect(screen.getByText('18.3%').className).not.toContain('redCol');
   });
 
   it('맨아워 기준 값을 못 구했으면(null) 0이 아니라 하이픈', () => {

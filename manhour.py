@@ -550,6 +550,18 @@ def _share_weighted(lines, projects):
     return _r2(sum(l["rev_mm"] for l in target) / denom * 100) if denom else None
 
 
+def _share_simple(lines, projects):
+    """맨아워 비율 단순 평균(비교용, 2026-12-10 요청) — 프로젝트별 맨아워 비중(같은 프로젝트에 줄이 둘이면 합)을 프로젝트 수로 나눔, 매출 가중 없음.
+    대상은 맨아워 비율 가중평균(_share_weighted)과 같은 줄(실적 매출이 있는 프로젝트)이고, 그중 맨아워 비중을 못 구한 프로젝트가 있으면 일부만 평균내지 않고 None."""
+    target = [l for l in lines if projects[l["project_key"]]["total_revenue"] is not None]
+    if not target or any(l["rev_mm"] is None for l in target):
+        return None
+    per: dict = {}
+    for l in target:
+        per[l["project_key"]] = per.get(l["project_key"], 0.0) + l["share"]
+    return _r2(sum(per.values()) / len(per))
+
+
 def _weighted_profit_rate(lines):
     """손익률(%) 가중평균 = Σ담당 경상손익 ÷ Σ담당 매출 — **경상손익을 아는 줄끼리만**(모르는 줄의 매출이 분모에만 들어가 비율이 낮아지는 걸 막음).
     행별 손익률의 단순 평균은 쓰지 않는다(실적 탭 규칙과 같음)."""
@@ -560,6 +572,15 @@ def _weighted_profit_rate(lines):
 def _project_status_counts(projects: dict, keys) -> dict:
     c = Counter(projects[k]["status"] for k in keys)
     return {s: c.get(s, 0) for s in ["ok"] + _STATUS_ORDER}
+
+
+def _pct_simple(ok_lines: list):
+    """참여비율 단순 평균(비교용, 2026-12-10 요청) — 프로젝트별 참여비율(같은 프로젝트에 줄이 둘이면 합)을 프로젝트 수로 나눈 값. 매출 가중 없음.
+    대상은 참여비율 가중평균과 같은 줄(실적 매출이 있어 계산 가능한 프로젝트)만 — 실적 없는 프로젝트는 분모에서도 뺀다."""
+    per: dict = {}
+    for l in ok_lines:
+        per[l["project_key"]] = per.get(l["project_key"], 0.0) + l["pct"]
+    return _r2(sum(per.values()) / len(per)) if per else None
 
 
 def aggregate_person(person_lines: list, projects: dict) -> dict:
@@ -580,6 +601,7 @@ def aggregate_person(person_lines: list, projects: dict) -> dict:
         "person": first["person"], "team": first["team"], "part": first["part"], "projects": len(pkeys),
         "period_start": min(starts) if starts else "", "period_end": max(ends) if ends else "",
         "mm_sum": _r2(_sum(person_lines, "mm")), "pct_weighted": _r2(rev / denom * 100) if denom else None,
+        "pct_simple": _pct_simple(ok_lines),
         "total_rev": _r2(sum(projects[k]["total_revenue"] for k in with_fin)) if with_fin else None,
         "total_profit": _r2(sum(projects[k]["total_profit"] for k in with_profit)) if with_profit else None,
         # "total_dc": ...  직접원가 주석 처리(2026-12-10)
@@ -589,6 +611,7 @@ def aggregate_person(person_lines: list, projects: dict) -> dict:
         # 맨아워 비율(맨아워 합계 옆, 참여비율 pct_weighted의 짝) = Σ담당 매출(맨아워 기준) ÷ Σ참여 프로젝트 총매출 — **가중평균**.
         # "내 맨아워 합 ÷ 전체 맨아워 합"이 아님(프로젝트마다 규모가 달라 틀림). 맨아워 기준을 못 구한 프로젝트가 있으면 None
         "share_weighted": _share_weighted(person_lines, projects),
+        "share_simple": _share_simple(person_lines, projects),
         "profit_mm": _r2(_mm_total(person_lines, projects, "profit_mm", "total_profit")), "bad_projects": len(bad),
         "share_diff_projects": len([k for k in pkeys if projects[k]["status"] == "share_diff"]),
     }
@@ -799,7 +822,7 @@ def api_data():
         if q and not _search_match(ls, row, q):
             continue
         rows.append(row)
-    cols = ["person", "team", "part", "projects", "period_start", "period_end", "mm_sum", "share_weighted", "pct_weighted", "total_rev", "rev", "rev_mm", "total_profit", "profit", "profit_mm", "profit_rate", "bad_projects", "share_diff_projects"]
+    cols = ["person", "team", "part", "projects", "period_start", "period_end", "mm_sum", "share_weighted", "share_simple", "pct_weighted", "pct_simple", "total_rev", "rev", "rev_mm", "total_profit", "profit", "profit_mm", "profit_rate", "bad_projects", "share_diff_projects"]
     df = pd.DataFrame(rows, columns=cols)
     df = sort_frame(df, request.args.get("sort_by", ""), request.args.get("sort_dir", "asc")) if not df.empty else df
     if df.empty:

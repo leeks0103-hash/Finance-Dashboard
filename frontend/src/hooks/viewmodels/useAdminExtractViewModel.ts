@@ -12,13 +12,14 @@ export type PickMode = Exclude<ExtractMode, 'failed' | 'force' | 'cleanup'>;
 /** 지금 안 쓰는 방식 — 버튼은 보이되 못 누름. 다시 쓰려면 여기서 빼기 (2026-10-19엔 'force'가 여기 있었음) */
 export const DISABLED_MODES: ReadonlySet<PickMode> = new Set<PickMode>();
 export const EXTRACT_MODE_INFO: Record<PickMode, { label: string; desc: string }> = {
-  incremental: {
-    label: '증분',
-    desc: '이전에 처리한 적 없는 새 파일 · 내용이 바뀐 파일만 골라서 반영합니다. 기존 데이터는 그대로 유지. 평소엔 이 방식을 씁니다.',
-  },
+  // 버튼 순서 = 이 객체의 키 순서. '선택'을 가장 많이 써서 맨 앞으로(2026-12-10 요청) — 기본으로 골라져 있는 방식은 여전히 '증분'
   selected: {
     label: '선택',
     desc: '아래에서 고른 파일만 다시 읽습니다. 고른 파일 이름으로 남아 있던 기존 행은 지우고 새로 넣어(덮어쓰기) PPT에서 지운 행·바뀐 코드·지운 비고까지 그대로 반영합니다. 파일을 열지 못하면 기존 행은 그대로 둡니다. 다른 파일은 건드리지 않습니다. 빨간 행(!)은 데이터 이상(상단 "!" 배지)에 걸린 파일로 목록 맨 위에 모아 둡니다. PPT를 고친 뒤 골라서 다시 추출하세요. 담당자가 "!" 목록에서 "수정 완료"를 누른 파일은 파란 "✓ 수정 완료" 배지가 붙고 빨간 행 중 맨 위로 옵니다. 그 파일만 골라 다시 추출하면 됩니다(다시 추출하면 배지는 저절로 사라짐).',
+  },
+  incremental: {
+    label: '증분',
+    desc: '이전에 처리한 적 없는 새 파일 · 내용이 바뀐 파일만 골라서 반영합니다. 기존 데이터는 그대로 유지. 평소엔 이 방식을 씁니다.',
   },
   // force: {
   //   label: '전체',

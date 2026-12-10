@@ -17,7 +17,7 @@ interface Props {
  * 직접원가 막대는 주석 처리(2026-12-10, 실적 기준 전환) — 복구하려면 아래 JSX 주석과 splitBars의 dc 목록(dcW)을 되살릴 것.
  * 카드 껍데기는 다른 탭 차트와 같은 공용 ChartCard(테두리·둥글기·여백·호버 그림자) — 확대 버튼은 차트가 아니라 끔.
  * ChartCard가 div라 그 안에 button을 못 넣어, 바깥을 role="button" 래퍼로 두고 Enter·Space도 클릭으로 처리.
- * 사람이 많아져도 페이지가 길어지지 않게 카드는 전부 그리되 2줄 높이까지만 보이고 그 안에서 스크롤(2026-12-10 요청 — 예전 "8명씩 더 보기"를 대체).
+ * 사람이 많아져도 페이지가 길어지지 않게 카드는 전부 그리되 한 줄 높이의 1.25배까지만 보이고 그 안에서 스크롤(2026-12-10 요청 — 예전 "8명씩 더 보기"를 대체).
  * 담당자를 골랐는데 스크롤 밖에 있으면 그 카드가 보이는 위치로 스크롤(scrollIntoView).
  * 한 사람의 프로젝트가 많아도 카드가 길어지지 않게 막대는 처음 BAR_LIMIT(5)개만, 카드 안 "외 N건 더 보기"로 펼침(매출·경상손익 목록 각각 자기 값 큰 순, splitBars)
  */
@@ -114,7 +114,7 @@ const ManhourPersonCards = ({ cards, focus, onPick }: Props) => {
       })}
     </div>
     </div>
-    <div className={styles.moreRow}><span className={styles.moreInfo}>총 {cards.length}명{cards.length > 6 ? ' — 위 영역을 스크롤하면 더 보입니다' : ''}</span></div>
+    <div className={styles.moreRow}><span className={styles.moreInfo}>총 {cards.length}명{cards.length > 3 ? ' — 위 영역을 스크롤하면 더 보입니다' : ''}</span></div>
     </>
   );
 };

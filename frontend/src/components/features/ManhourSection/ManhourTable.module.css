@@ -39,3 +39,6 @@
 .allTotals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
 .allTotals b { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
 .allTotalsWarn { color: var(--loss); }
+
+/* 단순 평균 열 — 가중평균 열과 구분하려고 빨간 글씨(2026-12-10 요청) */
+.redCol { color: var(--danger); font-weight: 600; }

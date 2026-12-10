@@ -66,9 +66,9 @@ describe('ManhourPersonCards — 공용 ChartCard 껍데기', () => {
     expect(screen.queryByText(/더 보기 \(남은/)).toBeNull();
   });
 
-  it('6명 이하면 스크롤 안내 문구 없이 인원수만 보인다', () => {
-    render(<ManhourPersonCards cards={many(6)} focus="" onPick={() => {}} />);
-    expect(screen.getByText('총 6명')).toBeTruthy();
+  it('3명 이하면 스크롤 안내 문구 없이 인원수만 보인다', () => {
+    render(<ManhourPersonCards cards={many(3)} focus="" onPick={() => {}} />);
+    expect(screen.getByText('총 3명')).toBeTruthy();
     expect(screen.queryByText(/스크롤/)).toBeNull();
   });
 
