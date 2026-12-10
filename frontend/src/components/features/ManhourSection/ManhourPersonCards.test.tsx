@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, renderHook } from '@testing-library/react';
+import { useChartPalette } from '@/hooks/useChartPalette';
 import ManhourPersonCards from './ManhourPersonCards';
 import type { ManhourCardView } from '@/hooks/viewmodels/useManhourViewModel';
 
@@ -57,29 +58,56 @@ describe('ManhourPersonCards — 공용 ChartCard 껍데기', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => card(`사람${i + 1}`));
   const shown = () => screen.getAllByRole('button').filter(b => b.getAttribute('aria-pressed') !== null).map(b => b.textContent?.slice(0, 5));
 
-  it('사람이 많으면 8명만 보이고 "더 보기"로 8명씩 늘어난다, 접기로 되돌림', () => {
-    render(<ManhourPersonCards cards={many(20)} focus="" onPick={() => {}} />);
-    expect(shown()).toHaveLength(8);
-    expect(screen.getByText('총 20명 중 8명 표시')).toBeTruthy();
-    fireEvent.click(screen.getByText('더 보기 (남은 12명)'));
-    expect(shown()).toHaveLength(16);
-    fireEvent.click(screen.getByText('더 보기 (남은 4명)'));
+  it('사람이 많아도 카드는 전부 그려지고 스크롤 영역 안에 있다(더 보기 버튼 없음)', () => {
+    const { container } = render(<ManhourPersonCards cards={many(20)} focus="" onPick={() => {}} />);
     expect(shown()).toHaveLength(20);
-    expect(screen.queryByText(/더 보기/)).toBeNull();           // 다 보이면 더 보기는 사라짐
-    fireEvent.click(screen.getByText('접기'));
-    expect(shown()).toHaveLength(8);
+    expect(container.querySelector('[class*="cardScroll"]')).toBeTruthy();
+    expect(screen.getByText(/총 20명 — 위 영역을 스크롤하면 더 보입니다/)).toBeTruthy();
+    expect(screen.queryByText(/더 보기 \(남은/)).toBeNull();
   });
 
-  it('8명 이하면 더 보기·접기 줄 자체가 없다', () => {
-    render(<ManhourPersonCards cards={many(8)} focus="" onPick={() => {}} />);
-    expect(screen.queryByText(/더 보기/)).toBeNull();
-    expect(screen.queryByText(/명 중/)).toBeNull();
+  it('6명 이하면 스크롤 안내 문구 없이 인원수만 보인다', () => {
+    render(<ManhourPersonCards cards={many(6)} focus="" onPick={() => {}} />);
+    expect(screen.getByText('총 6명')).toBeTruthy();
+    expect(screen.queryByText(/스크롤/)).toBeNull();
   });
 
-  it('고른 담당자가 보이는 범위 밖이어도 맨 앞에 보인다', () => {
-    render(<ManhourPersonCards cards={many(20)} focus="사람15" onPick={() => {}} />);
-    expect(shown()).toHaveLength(9);                             // 끼워 넣은 1명 + 앞의 8명
-    expect(shown()[0]).toContain('사람15');
-    expect(screen.getByText('더 보기 (남은 11명)')).toBeTruthy();
+  it('고른 담당자가 스크롤 밖에 있어도 그 카드가 보이는 위치로 스크롤된다', () => {
+    const spy = vi.fn();
+    const orig = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = spy;
+    try {
+      render(<ManhourPersonCards cards={many(20)} focus="사람15" onPick={() => {}} />);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect((spy.mock.instances[0] as HTMLElement).dataset.person).toBe('사람15');
+      expect(spy).toHaveBeenCalledWith({ block: 'nearest' });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = orig;
+    }
+  });
+
+  it('프로젝트 막대를 "외 N건 더 보기"로 펼치면 막대 목록이 안에서 스크롤되는 클래스가 붙는다', () => {
+    const c = card('손호성');
+    c.bars = Array.from({ length: 8 }, (_, i) => ({ ...c.bars[0], key: `p${i}`, name: `프로젝트${i}`, revW: 80 - i, profitV: 1000 - i }));
+    const { container } = render(<ManhourPersonCards cards={[c]} focus="" onPick={() => {}} />);
+    expect(container.querySelector('[class*="barGroupOpen"]')).toBeNull();
+    fireEvent.click(screen.getAllByText(/외 3건 더 보기/)[0]);
+    expect(container.querySelector('[class*="barGroupOpen"]')).toBeTruthy();
+  });
+
+  it('경상손익(이익) 막대는 매출 막대와 다른 색(gain)이고, 음수는 손실색 클래스', () => {
+    const { result } = renderHook(() => useChartPalette());
+    expect(result.current.gain).not.toBe(result.current.revenue);          // 같은 파랑이라 구분이 안 되던 것(2026-12-10)
+    const neg = { ...card('손호성'), bars: [{ ...card('손호성').bars[0], profitNeg: true, profitV: -1 }] } as unknown as ManhourCardView;
+    const { container, rerender } = render(<ManhourPersonCards cards={[card('손호성')]} focus="" onPick={() => {}} />);
+    const profitBar = container.querySelector('[class*="miniProfit"]') as HTMLElement;
+    expect(profitBar.style.background).toBeTruthy();
+    const probe = document.createElement('i');
+    probe.style.background = result.current.gain;                           // 브라우저가 정규화한 같은 색 표기로 비교
+    expect(profitBar.style.background).toBe(probe.style.background);
+    rerender(<ManhourPersonCards cards={[neg]} focus="" onPick={() => {}} />);
+    const lossBar = container.querySelector('[class*="miniLoss"]') as HTMLElement;
+    expect(lossBar).toBeTruthy();
+    expect(lossBar.style.background).toBe('');                              // 음수는 인라인 색 없이 손실 클래스(빨강)
   });
 });

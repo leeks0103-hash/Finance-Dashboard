@@ -193,8 +193,8 @@ export const useManhourViewModel = () => {
       datasets: [
         { label: '담당 매출', data: rows.map(r => toEok(r.rev)), backgroundColor: palette.revenue, borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72 },
         // 직접원가 주석 처리(2026-12-10) — { label: '담당 직접원가', data: rows.map(r => toEok(r.dc)), backgroundColor: palette.cost, ... }
-        // 경상손익은 음수일 수 있음 — 막대 색은 이익 = profit(파랑), 손실 = loss(빨강)
-        { label: '담당 경상손익', data: rows.map(r => toEok(r.profit)), backgroundColor: rows.map(r => ((r.profit ?? 0) < 0 ? palette.loss : palette.profit)), borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72 },
+        // 경상손익은 음수일 수 있음 — 막대 색은 이익 = gain(초록), 손실 = loss(빨강). 예전엔 profit(매출 revenue와 같은 Hyundai Blue)이라 두 막대가 구분되지 않았음(2026-12-10)
+        { label: '담당 경상손익', data: rows.map(r => toEok(r.profit)), backgroundColor: rows.map(r => ((r.profit ?? 0) < 0 ? palette.loss : palette.gain)), borderRadius: 3, barPercentage: 0.8, categoryPercentage: 0.72 },
       ],
       options,
       /** 막대 줄 수에 맞춘 차트 높이(px) — 줄이 적어도 너무 작지 않게 */
