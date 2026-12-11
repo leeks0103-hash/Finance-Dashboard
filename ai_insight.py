@@ -774,6 +774,9 @@ def api_ai_kpi():
 
 @ai_bp.route("/api/ai/manhour")
 def api_ai_manhour():
+    import auth
+    if not auth.is_admin():                       # 맨아워는 관리자만(2026-12-11)
+        return jsonify({"ok": False, "error": "관리자만 볼 수 있습니다"}), 403
     force = request.args.get("force") == "1"
     try:
         return jsonify(get_manhour_analysis(force))

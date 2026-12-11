@@ -704,6 +704,33 @@ def test_people_endpoints_read_for_everyone_write_for_admin_only(api, monkeypatc
     assert api.client.put("/api/settings/manhour-people", json={"people": {}}).status_code == 403
 
 
+# ── 관리자 한정(2026-12-11) ────────────────────────────────────────────────
+MANHOUR_URLS = ["/api/manhour/options", "/api/manhour/summary", "/api/manhour/data", "/api/manhour/data/projects?who=최성현",
+                "/api/manhour/diff?code=H06A", "/api/settings/manhour-people"]
+
+
+@pytest.mark.parametrize("url", MANHOUR_URLS)
+def test_manhour_is_admin_only(api, monkeypatch, url):
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: False)          # 로그인은 했지만 관리자가 아닌 사람
+    r = api.client.get(url)
+    assert r.status_code == 403 and r.get_json() == {"ok": False, "error": "관리자만 볼 수 있습니다"}
+
+
+@pytest.mark.parametrize("url", MANHOUR_URLS)
+def test_manhour_is_open_to_any_admin(api, url):
+    assert api.client.get(url).status_code == 200                           # 관리자라면 사번과 상관없이(소유자 한 명 제한은 거둠)
+
+
+def test_manhour_ai_and_download_are_admin_only(client, monkeypatch):
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: False)
+    r = client.get("/api/ai/manhour")
+    assert r.status_code == 403 and r.get_json()["error"] == "관리자만 볼 수 있습니다"
+    assert client.get("/api/download/manhour").status_code == 403
+    assert "manhour" not in {f["key"] for f in client.get("/api/download").get_json()["files"]}
+    monkeypatch.setattr(auth, "is_admin", lambda req=None: True)
+    assert "manhour" in {f["key"] for f in client.get("/api/download").get_json()["files"]}
+
+
 # ── 시험 데이터(프로토타입) 폴백 ────────────────────────────────────────────
 def _write_demo(d, with_people=True):
     import json

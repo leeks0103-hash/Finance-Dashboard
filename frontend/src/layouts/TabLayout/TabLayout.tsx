@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useChartTheme } from '@/hooks';
 import { pathToTab } from '@/utils/routing';
 import { useBackgroundPrefetch } from '@/hooks/useBackgroundPrefetch';
+import { useUiStore } from '@/store';
 import FilterPanel  from '@/components/features/FilterPanel';
 import ActionBar    from '@/components/features/ActionBar';
 import PerfFilter   from '@/layouts/PerformanceFilterBar/PerformanceFilterBar';
@@ -18,7 +19,8 @@ const PerformancePage  = lazy(() => import('@/pages/Performance'));
 const SatisfactionPage = lazy(() => import('@/pages/Satisfaction'));
 const ManhourPage      = lazy(() => import('@/pages/Manhour'));
 
-const TabLayout = () => {
+/** authChecking — 저장된 로그인을 서버에 확인하는 중(그동안 관리자 여부를 모르니 맨아워에서 쫓아내지 않고 기다림) */
+const TabLayout = ({ authChecking = false }: { authChecking?: boolean }) => {
   useChartTheme();
   useBackgroundPrefetch();
 
@@ -28,7 +30,9 @@ const TabLayout = () => {
   const isFinance    = activeTab === 'finance';
   const isKpi        = activeTab === 'kpi';
   const isPerformance = activeTab === 'performance';
-  const isManhour    = activeTab === 'manhour';
+  const isAdmin      = useUiStore(s => s.adminAuthed);   // 맨아워는 관리자만(2026-12-11) — 서버도 403
+  const manhourBlocked = activeTab === 'manhour' && !isAdmin;
+  const isManhour    = activeTab === 'manhour' && isAdmin;
 
   const [mounted, setMounted] = useState<Set<TabId>>(() => new Set([pathToTab(location.pathname)]));
   useEffect(() => {
@@ -40,6 +44,9 @@ const TabLayout = () => {
 
   const show = (tab: TabId): React.CSSProperties =>
     ({ display: activeTab === tab ? undefined : 'none' });
+
+  // 관리자가 아닌 사람이 /manhour 주소로 들어오면 첫 화면으로(로그인 확인 중엔 기다림). 모든 훅 호출 뒤에 둠
+  if (manhourBlocked && !authChecking) return <Navigate to="/performance" replace />;
 
   return (
     <>
@@ -89,7 +96,7 @@ const TabLayout = () => {
       )}
 
       {/* ── 맨아워 — 첫 방문 후 keep-mount ── */}
-      {mounted.has('manhour') && (
+      {mounted.has('manhour') && isAdmin && (
         <div className={styles.pageContent} style={show('manhour')}>
           <Suspense fallback={null}>
             <ManhourPage />

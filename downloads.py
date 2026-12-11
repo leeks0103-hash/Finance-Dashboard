@@ -74,7 +74,10 @@ def _stat(path: str):
 def api_download_list():
     """받을 수 있는 파일 목록 + 최종 수정 시각. 화면에서 버튼을 그릴 때 쓴다."""
     items = []
+    import auth
     for key, meta in _FILES.items():
+        if key == "manhour" and not auth.is_admin():          # 맨아워 추출 파일은 관리자만(2026-12-11)
+            continue
         try:
             path = meta["resolve"]()
         except Exception as e:                       # 경로 해석 자체가 실패해도 목록은 나가야 함
@@ -97,6 +100,10 @@ def api_download_list():
 @download_bp.route("/api/download/<key>")
 def api_download(key: str):
     meta = _FILES.get(key)
+    if key == "manhour" and meta is not None:
+        import auth
+        if not auth.is_admin():
+            return jsonify({"ok": False, "error": "관리자만 볼 수 있습니다"}), 403
     if meta is None:
         # 입력(key)을 그대로 되돌려 보내지 않고, 다른 API와 같은 {ok:false, error} 모양으로(2026-11-04)
         return jsonify({"ok": False, "error": "알 수 없는 파일입니다"}), 404

@@ -20,11 +20,13 @@ const TABS: Tab[] = [
 interface Props {
   active:   TabId;
   onChange: (id: TabId) => void;
+  /** 이 사람에게 안 보일 탭(예: 맨아워는 관리자만, 2026-12-11) — 판단은 호출하는 쪽이 하고 여기선 그리기만 */
+  hiddenTabs?: TabId[];
 }
 
-const TabNav = ({ active, onChange }: Props) => (
+const TabNav = ({ active, onChange, hiddenTabs = [] }: Props) => (
   <nav className={styles.nav} role="tablist">
-    {TABS.map(tab => (
+    {TABS.filter(tab => !hiddenTabs.includes(tab.id)).map(tab => (
       <Button
         key={tab.id}
         unstyled

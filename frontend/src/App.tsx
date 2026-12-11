@@ -53,7 +53,7 @@ const Dashboard = ({ authChecking }: { authChecking: boolean }) => {
             </AdminRoute>
           } />
           */}
-          <Route path="/*" element={<TabLayout />} />
+          <Route path="/*" element={<TabLayout authChecking={authChecking} />} />
         </Routes>
       </div>
     </FileOpenVisibleContext.Provider>

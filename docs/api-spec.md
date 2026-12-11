@@ -77,6 +77,8 @@
 
 ## 맨아워 (`manhour.py`, 2026-12-09) — 규칙의 기준은 `docs/manhour-spec.md`
 
+> **2026-12-11부터 이 절의 모든 API(`/api/manhour/*`·`/api/settings/manhour-people`)와 `/api/ai/manhour`·`/api/download/manhour`는 관리자만** — 일반 회원은 403 `{ok:false,error:"관리자만 볼 수 있습니다"}`(`manhour._admin_only`). 다운로드 목록(`/api/download`)에서도 맨아워 항목은 관리자에게만 나옴.
+
 **실적현황**의 당월 추정 매출·경상손익(프로젝트코드 매칭, 2026-12-10부터 — 직접원가는 안 씀)과 맨아워 취합의 참여비율을 합쳐 담당자별 매출·경상손익을 계산한다. 경상손익은 프로젝트 값을 참여비율로 **배분한 값**. 금액 단위 **원**. 공통 필터 `year`·`team`·`part`·`who`(담당자 정확한 이름) — 빈 값은 필터 없음. **`part`는 여러 번 붙일 수 있음**(`?part=PM&part=SW`, 2026-12-10 — 경영실적과 같은 파트 칩 다중 선택). 집계 단위(`level`)는 담당자 → project, 파트 하나 → person, 파트 여럿 또는 팀 → part, 그 외 → team.
 프로젝트 상태 `status`(앞일수록 우선, 모두 서버가 만든 사유 `issue`가 함께 옴 — 산출 근거 `basis.issue`·`/diff`의 `issue`): `no_finance`(실적현황에 프로젝트코드 없음 — 표시 문구 "실적 없음") > `name_mismatch`(PPT·실적 프로젝트명 유사도 0.15 미만 — 코드 오타 의심) > `zero_revenue`(실적 매출 0원) > `bad_value`(참여비율·맨아워가 비었거나 숫자가 아님·참여비율 0~100 밖·맨아워 음수·맨아워 합 0) > `pct_sum`(참여비율 합 ≠ 100%, ±0.15%p 안은 100%) > `share_diff`(맨아워 비중 ≠ 참여비율, 1.0%p 미만은 같음) > `ok`. 응답의 `basis`에 `ppt_name`·`name_sim`·`name_hint`(유사도 0.30 미만이면 참고 표시)·`pct_ok`도 있다. `share_diff`여도 계산은 참여비율 기준.
 

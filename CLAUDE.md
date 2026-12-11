@@ -186,6 +186,7 @@ return <KpiCard value={vm.revenue} />;
 ### 공통
 - 코드(.py) 바꾸면 **Flask 재시작** 필요(`python dashboard_manager.py --start`). `/api/*/reload`는 엑셀만 다시 읽음
 - `data/`의 xlsx·json(학습 맵·상태·공개 범위·업데이트 메모)은 git 제외. 비밀번호·`.env`는 절대 커밋 금지
+- **맨아워 탭은 관리자만(2026-12-11)**: 탭 버튼·`/manhour` 주소(첫 화면으로 되돌림)는 관리자에게만 그려지고, **서버도 `manhour_bp` 전체·`/api/settings/manhour-people`·`/api/ai/manhour`·`/api/download/manhour`를 관리자가 아니면 403**(`manhour._admin_only`). 관리자 계정이 둘이라 둘 다 봄
 - **소유자 한정 보기(2026-12-07)**: 실적 탭 원가분석 막대/덤벨·진행 현황 막대/장미 토글은 `hooks/useIsOwner.ts` — 로그인한 관리자 중 사번이 `frontend/.env.local`의 `VITE_OWNER_EMP_NO`(git 제외 `*.local`, 사번은 커밋하지 말 것)와 같은 한 명만 보임. 없으면 아무도 안 보임, **Vite를 다시 시작해야 반영**. 화면 노출 구분일 뿐 서버 권한이 아님
 - 로그인: `utils/authMode.ts LOGIN_REQUIRED` + `app.py before_request`(지금 켜져 있음 — 끌 땐 둘 다). 계정 `.env ADMIN_ACCOUNTS`(관리자: 본인·책임님 2명, 손대지 말 것)·`USER_ACCOUNTS`(`scripts/fill_user_accounts.py`로 채움)
 

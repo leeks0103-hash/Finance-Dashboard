@@ -186,7 +186,7 @@ const Navbar = () => {
 
         {/* 탭 네비게이션 — 제목 바로 오른쪽(왼쪽 정렬), 2026-12-10 */}
         <nav className={styles.center} data-tour="tabs">
-          <TabNav active={activeTab} onChange={setTab} />
+          <TabNav active={activeTab} onChange={setTab} hiddenTabs={adminAuthed ? [] : ['manhour']} />
         </nav>
 
         {/* 우측 — (KPI/실적현황 탭) 다운로드 + 설정 */}

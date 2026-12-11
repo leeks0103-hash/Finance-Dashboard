@@ -29,12 +29,22 @@ import pandas as pd
 from flask import Blueprint, jsonify, request
 
 import paths
+import auth
 from auth import admin_required, current_admin
 from shared import is_ranked_valid_code, parse_page_args, read_sheet_cached, safe_mtime, sort_frame, strip_part_prefix
 
 logger = logging.getLogger(__name__)
 
 manhour_bp = Blueprint("manhour", __name__)
+
+
+@manhour_bp.before_request
+def _admin_only():
+    """맨아워(데이터·명단 설정 모두)는 **관리자만**(2026-12-11 요청). 화면의 탭만 숨기면 주소로 직접 불러 볼 수 있어서 서버가 막음.
+    auth.is_admin을 모듈 속성으로 불러 테스트가 바꿔치기할 수 있게 함"""
+    if not auth.is_admin():
+        return jsonify({"ok": False, "error": "관리자만 볼 수 있습니다"}), 403
+    return None
 
 EXCEL_PATH = paths.MANHOUR_EXCEL_PATH      # 테스트는 이 값을 바꿔 끼움
 PEOPLE_PATH = Path(__file__).parent / "data" / "manhour_people.json"
