@@ -12,10 +12,25 @@ const makeJob = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => { confirm.mockReset(); confirm.mockResolvedValue(true); });
 
+describe('useAdminExtractViewModel — 기본 방식', () => {
+  it('처음 열면 방식은 "선택"이고 대상은 재무·KPI, 파일을 고르기 전까지 담긴 파일은 없다(2026-12-11)', () => {
+    const { result } = renderHook(() => useAdminExtractViewModel(makeJob()));
+    expect(result.current.mode).toBe('selected');
+    expect(result.current.targets).toEqual(['finance', 'kpi']);
+    expect(result.current.selectedFiles).toEqual([]);
+  });
+
+  it('추출이 이미 돌고 있으면 그 작업의 방식으로 시작한다(증분이 돌고 있으면 증분)', () => {
+    const job = makeJob({ isRunning: true, status: { mode: 'incremental', targets: ['finance'] } });
+    const { result } = renderHook(() => useAdminExtractViewModel(job));
+    expect(result.current.mode).toBe('incremental');
+  });
+});
+
 describe('useAdminExtractViewModel — 추출 현황에서 선택 추출로 담기', () => {
   it('체크하면 방식이 선택으로 바뀌고 그 카드의 대상이 켜지며 파일이 담긴다', () => {
     const { result } = renderHook(() => useAdminExtractViewModel(makeJob()));
-    // 시작은 증분, 재무·KPI 둘 다 켜짐 → KPI만 끄고 시작해 대상이 다시 켜지는지 본다
+    // 시작은 선택(처음 열면 기본), 재무·KPI 둘 다 켜짐 → KPI만 끄고 시작해 대상이 다시 켜지는지 본다
     act(() => result.current.toggleTarget('kpi'));
     expect(result.current.targets).toEqual(['finance']);
 

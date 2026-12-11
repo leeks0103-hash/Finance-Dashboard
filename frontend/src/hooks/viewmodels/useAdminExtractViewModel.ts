@@ -12,7 +12,7 @@ export type PickMode = Exclude<ExtractMode, 'failed' | 'force' | 'cleanup'>;
 /** 지금 안 쓰는 방식 — 버튼은 보이되 못 누름. 다시 쓰려면 여기서 빼기 (2026-10-19엔 'force'가 여기 있었음) */
 export const DISABLED_MODES: ReadonlySet<PickMode> = new Set<PickMode>();
 export const EXTRACT_MODE_INFO: Record<PickMode, { label: string; desc: string }> = {
-  // 버튼 순서 = 이 객체의 키 순서. '선택'을 가장 많이 써서 맨 앞으로(2026-12-10 요청) — 기본으로 골라져 있는 방식은 여전히 '증분'
+  // 버튼 순서 = 이 객체의 키 순서. '선택'을 가장 많이 써서 맨 앞으로(2026-12-10 요청)·처음 열 때 기본 선택도 '선택'(2026-12-11)
   selected: {
     label: '선택',
     desc: '아래에서 고른 파일만 다시 읽습니다. 고른 파일 이름으로 남아 있던 기존 행은 지우고 새로 넣어(덮어쓰기) PPT에서 지운 행·바뀐 코드·지운 비고까지 그대로 반영합니다. 파일을 열지 못하면 기존 행은 그대로 둡니다. 다른 파일은 건드리지 않습니다. 빨간 행(!)은 데이터 이상(상단 "!" 배지)에 걸린 파일로 목록 맨 위에 모아 둡니다. PPT를 고친 뒤 골라서 다시 추출하세요. 담당자가 "!" 목록에서 "수정 완료"를 누른 파일은 파란 "✓ 수정 완료" 배지가 붙고 빨간 행 중 맨 위로 옵니다. 그 파일만 골라 다시 추출하면 됩니다(다시 추출하면 배지는 저절로 사라짐).',
@@ -57,7 +57,7 @@ export const useAdminExtractViewModel = (extractJob: ReturnType<typeof useExtrac
   const [targets, setTargets] = useState<ExtractTarget[]>(() => running?.targets ?? ['finance', 'kpi']);
   const [mode, setMode] = useState<PickMode>(
     () => !running && initialSelected?.length ? 'selected'
-      : (running?.mode && running.mode in EXTRACT_MODE_INFO && !DISABLED_MODES.has(running.mode as PickMode) ? running.mode as PickMode : 'incremental'),
+      : (running?.mode && running.mode in EXTRACT_MODE_INFO && !DISABLED_MODES.has(running.mode as PickMode) ? running.mode as PickMode : 'selected'),   // 처음 열면 '선택' 방식(가장 많이 써서, 2026-12-11 요청 — 예전 기본은 '증분')
   );
   // mode=selected — 다시 추출할 파일명(원본 폴더 기준)
   const [selectedFiles, setSelectedFiles] = useState<string[]>(() => initialSelected ?? []);
