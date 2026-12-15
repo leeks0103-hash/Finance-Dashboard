@@ -58,6 +58,7 @@ _MAIN_COLS = [
     ("경상손익",           "operating_profit", "won", 15),
     ("손익률",             "profit_rate",      "pct", 9),
     ("NPS",               "kpi_nps",          "score", 9),   # KPI 취합 '26년 실적(프로젝트)' NPS — 프로젝트코드로 매칭(2026-12-15)
+    ("재무 보고단계",      "_fin_stages",      "txt", 24),   # 재무 이력(PPT 추출)에 어떤 보고단계가 있는지 — 2뎁스를 펼치지 않고 보게(2026-12-15 요청)
     ("확인 사항",          "_check",           "txt", 30),
 ]
 _EMPH_FIELDS = {"operating_profit", "profit_rate"}
@@ -134,6 +135,134 @@ def finance_code_counts(fin_df: pd.DataFrame) -> dict[str, int]:
     return s[s.ne("") & s.ne("0")].value_counts().to_dict()
 
 
+def finance_code_stages(fin_df: pd.DataFrame) -> dict[str, list[str]]:
+    """재무 이력 코드 → 그 코드에 있는 보고단계 목록(2뎁스 행의 단계만, 순서는 보고단계 순서·중복 없음)"""
+    if fin_df is None or fin_df.empty or not {"project_code", "stage"} <= set(fin_df.columns):
+        return {}
+    from finance import _STAGE_PRIORITY
+    rank = {s: i for i, s in enumerate(_STAGE_PRIORITY)}
+    out: dict[str, list[str]] = {}
+    for code, stage in zip(fin_df["project_code"].astype(str).str.strip(), fin_df["stage"].astype(str).str.strip()):
+        if code and code != "0" and stage and stage not in out.setdefault(code, []):
+            out[code].append(stage)
+    return {c: sorted(v, key=lambda s: (rank.get(s, len(rank)), s)) for c, v in out.items()}
+
+
+def _finance_stages(code, stages: dict[str, list[str]], cache: dict[str, str]) -> str:
+    """화면 2뎁스와 같은 코드 매칭(_finance_count) — 앞쪽 정식 코드 정확히 일치, 없으면 부분일치(여러 코드면 합쳐 중복 없이). '착수 · 중간 · 완료' 꼴, 없으면 빈 글자"""
+    m = _REAL_CODE_RE.match(str(code or "").strip())
+    if not m:
+        return ""
+    term = m.group(0)
+    if term not in cache:
+        found = list(stages.get(term, []))
+        if not found:
+            low = term.lower()
+            for k, v in stages.items():
+                if low in str(k).lower():
+                    found += [s for s in v if s not in found]
+        from finance import _STAGE_PRIORITY
+        rank = {s: i for i, s in enumerate(_STAGE_PRIORITY)}
+        cache[term] = " · ".join(sorted(found, key=lambda s: (rank.get(s, len(rank)), s)))
+    return cache[term]
+
+
+# 두 번째 시트 '재무 이력'(2026-12-15 요청) — 화면 2뎁스(프로젝트코드를 더블클릭하면 펼쳐지는 재무 이력)를 1뎁스 표와 따로 한 행씩.
+# 한 시트에 섞으면 열 뜻이 달라 자동 필터·정렬이 어색해서 별도 시트로, NO.·프로젝트코드로 1뎁스와 이어짐. (헤더, 필드, 종류, 폭) — 금액은 원 단위
+_FIN_COLS = [
+    ("NO.",         "_no",             "num", 6),     # 1뎁스 시트의 NO.
+    ("프로젝트코드", "_code",           "txt", 20),
+    ("프로젝트명",   "_name",           "txt", 40),    # 1뎁스(실적현황) 프로젝트명
+    ("보고단계",     "stage",           "txt", 10),
+    ("연도",         "year",            "txt", 8),
+    ("파트",         "part",            "txt", 14),
+    ("매출",         "revenue",         "money", 15),
+    ("지출",         "expenditure",     "money", 15),
+    ("직접원가",     "direct_cost",     "money", 15),
+    ("인건비",       "labor_cost",      "money", 15),
+    ("공통원가",     "overhead",        "money", 15),
+    ("경상이익",     "operating_profit", "money", 15),
+    ("이익율",       "profit_rate",     "pct", 9),
+    ("비고",         "note",            "txt", 30),
+    ("원본 파일명",  "filename",        "txt", 60),
+    ("처리일",       "processed_at",    "txt", 12),
+    ("반영일",       "reflected_at",    "txt", 12),
+]
+# 완료 보고 PPT는 매출·직접원가만 채움 — 나머지 0은 '값 없음'(화면 회색)이라 완료 단계에선 빈 칸으로(CLAUDE.md 재무 규칙)
+_FIN_DONE_EMPTY_ZERO = ("expenditure", "labor_cost", "overhead", "operating_profit", "profit_rate")
+
+
+def _finance_rows_for(code, groups: dict, cache: dict) -> "pd.DataFrame | None":
+    """화면 2뎁스와 같은 코드 매칭 — 정식 코드 정확 일치, 없으면 부분일치(여러 코드면 이어 붙임). 없으면 None"""
+    m = _REAL_CODE_RE.match(str(code or "").strip())
+    if not m:
+        return None
+    term = m.group(0)
+    if term not in cache:
+        hit = groups.get(term)
+        if hit is None:
+            low = term.lower()
+            parts = [g for k, g in groups.items() if low in str(k).lower()]
+            hit = pd.concat(parts) if parts else None
+        cache[term] = hit
+    return cache[term]
+
+
+def _add_finance_sheet(wb, entries: "list[tuple[int, str, str]]", fin_df: pd.DataFrame) -> int:
+    """'재무 이력' 시트를 만들고 쓴 행 수를 돌려줌. entries = 1뎁스 순서대로 (NO., 프로젝트코드, 프로젝트명). 같은 코드는 처음 한 번만"""
+    ws = wb.create_sheet("재무 이력")
+    for ci, (title, _, _, width) in enumerate(_FIN_COLS, 1):
+        c = ws.cell(1, ci, title)
+        c.font = Font(bold=True, color=_NAVY)
+        c.fill = PatternFill("solid", fgColor=_HEAD_BG)
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = _BORDER
+        ws.column_dimensions[get_column_letter(ci)].width = width
+    ws.row_dimensions[1].height = 22
+    ws.freeze_panes = ws.cell(2, 3)
+    if fin_df is None or fin_df.empty or "project_code" not in fin_df.columns:
+        return 0
+    groups = {k: g for k, g in fin_df.assign(_k=fin_df["project_code"].astype(str).str.strip()).groupby("_k", sort=False)}
+    cache: dict = {}
+    seen: set[str] = set()
+    r = 1
+    for no, code, name in entries:
+        m = _REAL_CODE_RE.match(str(code or "").strip())
+        if not m or m.group(0) in seen:
+            continue
+        seen.add(m.group(0))
+        hit = _finance_rows_for(code, groups, cache)
+        if hit is None:
+            continue
+        for _, f in hit.iterrows():
+            r += 1
+            rec = f.to_dict()
+            rec.update({"_no": no, "_code": m.group(0), "_name": name})
+            done = str(rec.get("stage") or "").strip() == "완료"
+            for ci, (_, field, kind, _) in enumerate(_FIN_COLS, 1):
+                c = ws.cell(r, ci)
+                v = rec.get(field)
+                if kind == "money":
+                    n = _num(v)
+                    c.value = None if n is None or (done and field in _FIN_DONE_EMPTY_ZERO and n == 0) else n
+                    c.number_format = _WON
+                    c.alignment = Alignment(horizontal="right", vertical="center")
+                elif kind == "pct":
+                    n = _num(v)
+                    c.value = None if n is None or (done and n == 0) else n
+                    c.number_format = _PCT
+                    c.alignment = Alignment(horizontal="right", vertical="center")
+                elif kind == "num":
+                    c.value = v
+                    c.alignment = Alignment(horizontal="center", vertical="center")
+                else:
+                    _write_value(c, "txt", v)
+                c.border = _BORDER
+    if r > 1:
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(_FIN_COLS))}{r}"
+    return r - 1
+
+
 def _finance_count(code, counts: dict[str, int], cache: dict[str, int]) -> int:
     """앞쪽 정식 코드만 잘라 정확히 일치 → 없으면 부분일치 합. placeholder 코드는 0"""
     m = _REAL_CODE_RE.match(str(code or "").strip())
@@ -164,8 +293,12 @@ def _write_value(cell, kind: str, v):
         cell.alignment = Alignment(vertical="center")
 
 
-def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: dict[str, int] | None = None) -> bytes:
-    """fin_counts: 재무 이력 코드 → 건수(finance_code_counts) — 있으면 프로젝트코드 뒤에 " [N]"(화면 숫자 배지)"""
+def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: dict[str, int] | None = None,
+                              fin_stages: dict[str, list[str]] | None = None,
+                              fin_df: "pd.DataFrame | None" = None) -> bytes:
+    """fin_counts: 재무 이력 코드 → 건수(finance_code_counts) — 있으면 프로젝트코드 뒤에 " [N]"(화면 숫자 배지)
+    fin_stages: 재무 이력 코드 → 보고단계 목록(finance_code_stages) — '재무 보고단계' 열("착수 · 중간 · 완료")
+    fin_df: 재무 이력 원본(finance.get_df()) — 있으면 두 번째 시트 '재무 이력'(2뎁스 행 전부, 2026-12-15)"""
     wb = Workbook()
     ws = wb.active
     ws.title = "프로젝트 상세"
@@ -200,12 +333,16 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
 
     col_of = {field: ci for ci, (_, field, _, _) in enumerate(_MAIN_COLS, 1)}
     count_cache: dict[str, int] = {}
+    stage_cache: dict[str, str] = {}
+    fin_entries: list[tuple[int, str, str]] = []
     r = head_row
     for _, row in rows.iterrows():
         r += 1
         rec = row.to_dict()
         rec["_no"] = r - head_row
         rec["part"] = strip_part_prefix(str(rec.get("part") or ""))
+        fin_entries.append((rec["_no"], str(rec.get("project_code") or ""), str(rec.get("project_name") or "")))
+        rec["_fin_stages"] = _finance_stages(rec.get("project_code"), fin_stages or {}, stage_cache)
         n_fin = _finance_count(rec.get("project_code"), fin_counts or {}, count_cache)
         if n_fin:
             rec["project_code"] = f"{rec.get('project_code')} [{n_fin}]"
@@ -240,6 +377,9 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
     # 머리글 자동 필터(엑셀에서 열별로 거를 수 있게)
     if r > head_row:
         ws.auto_filter.ref = f"A{head_row}:{get_column_letter(len(_MAIN_COLS))}{r}"
+
+    if fin_df is not None:
+        _add_finance_sheet(wb, fin_entries, fin_df)
 
     buf = io.BytesIO()
     wb.save(buf)

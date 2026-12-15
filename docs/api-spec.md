@@ -67,7 +67,7 @@
 | GET | `/api/performance/summary/breakdown` | 차트 막대 하나의 산출 근거(`chart`·`series`·`key`) |
 | GET | `/api/performance/options` | 팀·파트·담당자 옵션 |
 | GET | `/api/performance/data` | 프로젝트 상세(프로젝트당 1행, 서버 페이지). 필터 `part`·`team`·`progress`·열 필터 `cf`(JSON). **실적 보기 행엔 `kpi_nps`(교육만족도 NPS 점수, KPI 취합 보고단계가 '완료'인 행의 '26년 실적(프로젝트)' NPS를 프로젝트코드로 매칭 — 진행이 '완료'인 줄만 값이 붙고 그 밖은 항상 null, 완료인데 KPI에 없거나 미입력이면 null — 화면·엑셀은 완료 줄 null='미실시', 완료가 아닌 줄='-')·`kpi_nps_stage`(그 값의 KPI 보고단계)가 붙음**(2026-12-15). `cf` number 필터의 `unit`은 `eok`·`pct`·`score`(점수) |
-| GET | `/api/performance/data/export` | 프로젝트 상세 엑셀(같은 필터·정렬, 전체 페이지, 배지 포함) |
+| GET | `/api/performance/data/export` | 프로젝트 상세 엑셀(같은 필터·정렬, 전체 페이지, 배지 포함). **'재무 보고단계' 열**(2026-12-15) — 재무 이력(2뎁스)에 있는 보고단계를 "착수 · 중간 · 완료" 꼴로(보고단계 순서·중복 없음, 화면 숫자 배지와 같은 코드 매칭, 없으면 빈 칸) + **두 번째 시트 '재무 이력'** — 1뎁스에 나온 프로젝트의 재무 이력(2뎁스) 행 전부를 한 행씩(NO.·프로젝트코드·프로젝트명·보고단계·연도·파트·매출·지출·직접원가·인건비·공통원가·경상이익·이익율·비고·원본 파일명·처리일·반영일, 금액 원 단위, 같은 코드는 한 번만, 완료 단계의 0은 빈 칸) |
 | GET | `/api/performance/insights` | 목표 대비 부진·손실 저수익·코멘트 |
 | GET | `/api/performance/fin-mismatch` | **관리자** 완료 프로젝트 중 실적↔재무 이력 매출·직접원가 상이 목록 |
 | GET | `/api/performance/update-status` | **관리자** 새 실적 파일 자동 반영 상태(열 맞춤·계산식 검증 결과) |

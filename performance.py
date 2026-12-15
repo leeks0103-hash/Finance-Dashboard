@@ -1293,17 +1293,18 @@ def api_perf_data_export():
     import io
     from flask import send_file
     from perf_export import build_project_detail_xlsx, condition_text
-    from perf_export import finance_code_counts
+    from perf_export import finance_code_counts, finance_code_stages
     import finance
     rows = _perf_detail_frame()
     base = ({"year": _perf_current_year, "month": _perf_current_month}
             if _perf_current_month and request_view() == "actual" else None)   # 계획 뷰엔 기준월 없음
     try:
-        fin_counts = finance_code_counts(finance.get_df())
+        fin_df = finance.get_df()
+        fin_counts, fin_stages = finance_code_counts(fin_df), finance_code_stages(fin_df)
     except Exception:
-        logger.warning("엑셀 — 재무 이력 건수를 못 세서 [N] 없이 만듦", exc_info=True)
-        fin_counts = {}
-    data = build_project_detail_xlsx(rows, condition_text(request.args, base), fin_counts)
+        logger.warning("엑셀 — 재무 이력 건수·보고단계를 못 읽어 [N]·재무 보고단계 없이 만듦", exc_info=True)
+        fin_counts, fin_stages, fin_df = {}, {}, None
+    data = build_project_detail_xlsx(rows, condition_text(request.args, base), fin_counts, fin_stages, fin_df)
     name = f"프로젝트상세_{datetime.now():%Y%m%d_%H%M}.xlsx"
     return send_file(io.BytesIO(data), as_attachment=True, download_name=name,
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
