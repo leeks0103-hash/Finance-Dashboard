@@ -1088,9 +1088,9 @@ def _attach_kpi_nps(rows: pd.DataFrame) -> pd.DataFrame:
     """프로젝트 상세 맨 끝 '교육만족도(NPS)' 열(2026-12-15) — KPI 취합 '26년 실적(프로젝트)'의 NPS 값을 프로젝트코드로 붙인다.
     kpi_nps(점수, 없으면 None) + kpi_nps_stage(그 값이 나온 KPI 보고단계 — 완료가 아니면 조기입력일 수 있어 화면 툴팁에 보임).
     정식 코드만 매칭(임시 코드·코드 대신 프로젝트명이 채워진 행은 없음), KPI 쪽 규칙은 kpi.nps_actual_by_code.
-    **재무 이력(PPT 추출)에 '완료' 단계 보고가 있는 프로젝트만**(2026-12-15 요청) — 완료 보고가 없으면 KPI에 값이 있어도 '-'(조기입력 값 노출 방지).
-    '완료'는 정확히 그 단계만(추가완료 제외, 재무 대조 _attach_finance_mismatch와 같은 기준).
-    KPI·재무 파일을 못 읽어도 표는 그대로(열만 비움)."""
+    **프로젝트 상세의 진행이 '완료'인 줄만**(2026-12-15 요청) — 완료 줄은 KPI 값이 있으면 그 값, 없으면 None(화면·엑셀 'N'),
+    완료가 아닌 줄은 KPI에 값이 있어도 붙이지 않음(화면·엑셀 '-', 조기입력 값 노출 방지). 진행 '완료'는 정확히 그 값만.
+    KPI 파일을 못 읽어도 표는 그대로(열만 비움)."""
     rows = rows.copy()
     rows["kpi_nps"] = None
     rows["kpi_nps_stage"] = None
@@ -1098,19 +1098,16 @@ def _attach_kpi_nps(rows: pd.DataFrame) -> pd.DataFrame:
         return rows
     try:
         import kpi
-        import finance
         nps = kpi.nps_actual_by_code(_perf_current_year or None)
-        fdf = finance.get_df()
-        done = set() if fdf.empty else set(fdf.loc[fdf["stage"] == "완료", "project_code"].astype(str).str.strip())
     except Exception:
-        logger.warning("교육만족도(NPS) 열 — KPI·재무 데이터를 읽지 못함", exc_info=True)
+        logger.warning("교육만족도(NPS) 열 — KPI 데이터를 읽지 못함", exc_info=True)
         return rows
-    nps = {c: v for c, v in nps.items() if c in done}
     if not nps:
         return rows
     codes = rows["project_code"].astype(str).str.strip()
-    rows["kpi_nps"] = codes.map(lambda c: nps[c]["value"] if c in nps else None)
-    rows["kpi_nps_stage"] = codes.map(lambda c: nps[c]["stage"] if c in nps else None)
+    done = rows["progress"].astype(str).str.strip() == "완료"
+    rows["kpi_nps"] = [nps[c]["value"] if d and c in nps else None for c, d in zip(codes, done)]
+    rows["kpi_nps_stage"] = [nps[c]["stage"] if d and c in nps else None for c, d in zip(codes, done)]
     return rows
 
 

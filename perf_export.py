@@ -34,6 +34,7 @@ _MUTED   = "8A8580"
 
 _THIN = Side(style="thin", color="D9D2CA")
 _BORDER = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
+NPS_NONE = "미실시"   # 완료 줄인데 NPS 값 없음 — 화면(columns.tsx NPS_NONE)과 같은 표기
 _WON = "#,##0"
 _PCT = '0.0"%"'
 
@@ -152,6 +153,8 @@ def _write_value(cell, kind: str, v):
     if kind in ("won", "pct", "num", "score"):
         n = _num(v)
         cell.value = None if n is None else (round(n * 1000) if kind == "won" else n)
+        if n is None and kind == "score":
+            cell.value = NPS_NONE   # NPS 값 없음은 화면과 같은 표기 — 완료가 아닌 줄의 '-'는 호출부에서 덮어씀
         cell.number_format = _WON if kind == "won" else _PCT if kind == "pct" else "General" if kind == "score" else "0"
         cell.alignment = Alignment(horizontal="right", vertical="center")
     else:
@@ -214,6 +217,8 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
         for ci, (_, field, kind, _) in enumerate(_MAIN_COLS, 1):
             c = ws.cell(r, ci)
             _write_value(c, kind, rec.get(field))
+            if field == "kpi_nps" and str(rec.get("progress") or "").strip() != "완료":
+                c.value = "-"   # 진행이 완료가 아니면 NPS 대상이 아님 — 화면과 같이 하이픈
             c.border = _BORDER
             if field in _EMPH_FIELDS:
                 c.fill = PatternFill("solid", fgColor=_EMPH_BG)

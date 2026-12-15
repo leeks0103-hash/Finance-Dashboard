@@ -635,15 +635,14 @@ def _parse_col_num(val_str: str) -> float | None:
 
 
 def nps_actual_by_code(year: int | None = None) -> "dict[str, dict]":
-    """프로젝트 상세(경영실적) '교육만족도(NPS)' 열용 — KPI 취합 '26년 실적(프로젝트)'의 NPS 값을 프로젝트코드별로.
+    """프로젝트 상세(경영실적) 'NPS' 열용 — KPI 취합 '26년 실적(프로젝트)'의 NPS 값을 프로젝트코드별로.
 
-    KPI 집계와 같은 규칙(_kpi_dedup_df): 정식 코드만, 추가제안 제외, 같은 (코드, 수행연도)는 가장 진행된 단계 1건.
-    미입력·0·하이픈('N')은 값 없음이라 결과에서 뺀다(_SKIP_VALS — 화면 KPI 취합이 'N'으로 보이는 것과 같은 기준).
-    RISE-MEGA 3코드는 합치지 않고 코드마다 그 행 값(집계용 병합은 _kpi_calc_df에서만).
-    year: 실적 시트 연도 — 주면 수행연도('2026년')가 그 연도인 행만(연도를 못 읽는 행은 포함). 반환: {코드: {"value": float, "stage": 보고단계}}
+    **KPI 취합의 보고단계가 정확히 '완료'인 행만**(2026-12-15 요청 — 예전엔 KPI 집계와 같은 '가장 진행된 단계 1건'이라 추가완료가 이기거나
+    착수·중간 단계의 조기입력 값이 실렸음). 정식 코드만, 미입력·0·하이픈('N', _SKIP_VALS)은 값 없음이라 결과에서 뺀다.
+    같은 코드의 완료 행이 여럿(파일 둘 등)이면 값이 있는 첫 행. RISE-MEGA 3코드는 합치지 않고 코드마다 그 행 값.
+    year: 실적 시트 연도 — 주면 수행연도('2026년')가 그 연도인 행만(연도를 못 읽는 행은 포함). 반환: {코드: {"value": float, "stage": "완료"}}
     """
-    get_kpi_df()
-    df = _kpi_dedup_df
+    df = get_kpi_df()
     if df.empty:
         return {}
     code_col  = next((c for c in df.columns if "프로젝트코드" in str(c)), None)
@@ -651,13 +650,13 @@ def nps_actual_by_code(year: int | None = None) -> "dict[str, dict]":
     year_col  = next((c for c in df.columns if "수행연도" in str(c)), None)
     nps_col   = next((c for c in df.columns
                       if str(c).startswith("NPS") and "PJ실적" in re.sub(r"\s+", "", str(c))), None)
-    if code_col is None or nps_col is None:
+    if code_col is None or stage_col is None or nps_col is None:
         return {}
     out: dict = {}
     for _, r in df.iterrows():
         code = _real_code(r[code_col])
         raw = str(r[nps_col]).strip()
-        if not code or raw in _SKIP_VALS:
+        if not code or code in out or str(r[stage_col]).strip() != _COMPLETE_STAGE or raw in _SKIP_VALS:
             continue
         if year is not None and year_col is not None:
             ym = re.search(r"\d{4}", str(r[year_col]))
@@ -666,7 +665,7 @@ def nps_actual_by_code(year: int | None = None) -> "dict[str, dict]":
         num = _parse_col_num(raw)
         if num is None or num == 0:
             continue
-        out[code] = {"value": round(num, 2), "stage": str(r[stage_col]).strip() if stage_col else ""}
+        out[code] = {"value": round(num, 2), "stage": _COMPLETE_STAGE}
     return out
 
 

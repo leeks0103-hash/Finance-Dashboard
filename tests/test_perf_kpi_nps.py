@@ -6,7 +6,6 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
-import finance
 import kpi
 import performance as P
 from perf_export import build_project_detail_xlsx
@@ -25,21 +24,35 @@ def kpi_rows(monkeypatch):
     return load
 
 
-def test_most_advanced_stage_value_is_used(kpi_rows):
+def test_only_the_completed_report_counts(kpi_rows):
     kpi_rows([
         ["E111111111111", "2026년", "SW", "착수", "70"],
         ["E111111111111", "2026년", "SW", "완료", "80"],
+        ["E222222222222", "2026년", "SW", "착수", "65"],          # 완료 보고가 없으면(조기입력) 안 넘김
+        ["E333333333333", "2026년", "SW", "중간", "55"],
+        ["E444444444444", "2026년", "SW", "완료", "90"],
+        ["E444444444444", "2026년", "SW", "추가완료", "40"],       # 추가완료가 더 진행된 단계여도 '완료' 행 값을 씀
     ])
-    assert kpi.nps_actual_by_code() == {"E111111111111": {"value": 80.0, "stage": "완료"}}
+    assert kpi.nps_actual_by_code() == {
+        "E111111111111": {"value": 80.0, "stage": "완료"},
+        "E444444444444": {"value": 90.0, "stage": "완료"},
+    }
 
 
-def test_same_rule_as_kpi_summary_latest_stage_empty_means_no_value(kpi_rows):
-    # 가장 진행된 단계(완료)가 미입력이면 이전 단계(착수) 값을 끌어오지 않는다 — KPI 집계와 같은 숫자
+def test_completed_report_without_a_value_is_empty_not_filled_from_other_stages(kpi_rows):
     kpi_rows([
         ["E111111111111", "2026년", "SW", "착수", "70"],
         ["E111111111111", "2026년", "SW", "완료", "N"],
     ])
     assert kpi.nps_actual_by_code() == {}
+
+
+def test_two_completed_rows_take_the_first_one_with_a_value(kpi_rows):
+    kpi_rows([
+        ["E111111111111", "2026년", "SW", "완료", "N"],
+        ["E111111111111", "2026년", "SW", "완료", "72"],
+    ])
+    assert kpi.nps_actual_by_code() == {"E111111111111": {"value": 72.0, "stage": "완료"}}
 
 
 def test_empty_zero_hyphen_temp_codes_and_extra_proposal_are_skipped(kpi_rows):
@@ -68,17 +81,10 @@ def test_rise_mega_codes_keep_their_own_row_value(kpi_rows):
     assert set(kpi.nps_actual_by_code()) == set(kpi._RISE_MEGA_CODES)
 
 
-@pytest.fixture(autouse=True)
-def finance_done(monkeypatch):
-    """재무 이력에 '완료' 보고가 있는 코드 — 기본은 테스트에서 쓰는 두 코드 모두 완료. 테스트가 finance_done.codes로 바꿈"""
-    state = {"codes": ["E111111111111", "E222222222222"], "stage": "완료"}
-    monkeypatch.setattr(finance, "get_df", lambda: pd.DataFrame({"project_code": state["codes"], "stage": state["stage"]}))
-    return state
-
-
 def _perf_rows():
     return pd.DataFrame({
         "project_code": ["E111111111111", "E222222222222", "생성예정", " E111111111111 "],
+        "progress": ["완료", "완료", "완료", "완료"],
         "operating_profit": [1, 2, 3, 4],
     })
 
@@ -91,28 +97,20 @@ def test_attach_maps_by_code_and_leaves_others_empty(monkeypatch):
     assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == ["중간", None, None, "중간"]
 
 
-def test_only_projects_with_a_finance_completion_report_get_nps(monkeypatch, finance_done):
+def test_only_completed_rows_get_nps(monkeypatch):
     monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {
-        "E111111111111": {"value": 77.5, "stage": "완료"}, "E222222222222": {"value": 80.0, "stage": "착수"}})
-    finance_done["codes"] = ["E111111111111"]                       # 222는 재무 이력에 완료 보고가 없음
-    out = P._attach_kpi_nps(_perf_rows())
-    assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [77.5, None, None, 77.5]
-    assert out["kpi_nps_stage"].iloc[1] is None or pd.isna(out["kpi_nps_stage"].iloc[1])
+        "E111111111111": {"value": 77.5, "stage": "중간"}, "E222222222222": {"value": 80.0, "stage": "완료"}})
+    rows = _perf_rows()
+    rows["progress"] = ["착수", "완료", "완료", "추가완료"]          # 111은 완료가 아니라 KPI에 값이 있어도 안 붙음, 정확히 '완료'만
+    out = P._attach_kpi_nps(rows)
+    assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [None, 80.0, None, None]
+    assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == [None, "완료", None, None]
 
 
-def test_other_finance_stages_do_not_count_as_completed(monkeypatch, finance_done):
+def test_completed_row_without_kpi_value_stays_empty(monkeypatch):
     monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "완료"}})
-    for stage in ("착수", "중간", "추가완료"):
-        finance_done["stage"] = stage
-        assert P._attach_kpi_nps(_perf_rows())["kpi_nps"].isna().all(), stage
-
-
-def test_unreadable_finance_leaves_the_column_empty(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "완료"}})
-    def boom():
-        raise RuntimeError("재무 못 읽음")
-    monkeypatch.setattr(finance, "get_df", boom)
-    assert P._attach_kpi_nps(_perf_rows())["kpi_nps"].isna().all()
+    out = P._attach_kpi_nps(_perf_rows())          # 222는 완료인데 KPI에 값 없음 → None(화면 N)
+    assert pd.isna(out["kpi_nps"].iloc[1])
 
 
 def test_attach_passes_the_perf_sheet_year(monkeypatch):
@@ -147,9 +145,11 @@ def test_column_filter_and_sort_work_with_missing_values(monkeypatch):
 def test_export_has_the_column(monkeypatch):
     monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 60.9, "stage": "완료"}})
     rows = P._attach_kpi_nps(_perf_rows())
+    rows.loc[2, "progress"] = "착수"                 # 완료가 아닌 줄
     ws = load_workbook(io.BytesIO(build_project_detail_xlsx(rows, ""))).active
     heads = [c.value for c in ws[5]]
     col = heads.index("NPS") + 1
     assert heads.index("NPS") < heads.index("확인 사항")
     assert ws.cell(6, col).value == 60.9          # 61로 잘리지 않음
-    assert ws.cell(7, col).value is None          # KPI에 없으면 빈 칸
+    assert ws.cell(7, col).value == "미실시"      # 완료인데 KPI 값 없음 → 미실시
+    assert ws.cell(8, col).value == "-"           # 완료가 아니면 하이픈

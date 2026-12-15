@@ -89,6 +89,9 @@ const financeCount = (code: string, codes?: Record<string, number>) => {
  * 예전엔 "오늘 - 1개월" 상수라 10월 1일이 되자 아직 없는 9월로 머리글이 바뀌었음(2026-10-01)
  * (지금은 이 값을 쓰는 "N월 추정·실적" 컬럼이 주석 처리돼 _PERF_MONTH — 되살릴 때 이름을 PERF_MONTH로 되돌릴 것)
  */
+/** NPS 완료 줄에 값이 없을 때 표기 — KPI 취합 화면의 'N'에 해당(화면 표기만 다름, 엑셀 perf_export.NPS_NONE과 같게 유지) */
+const NPS_NONE = '미실시';
+
 const buildColumns = (_PERF_MONTH: string, finCompare: boolean) => [
   // ── 기본 표시 (2026-10-02 지정 순서) — 프로젝트당 한 줄(매출행 + 원가행의 사업계획 원가). 합계·1~12월은 삭제 ──
   h.accessor('project_code', {
@@ -163,11 +166,12 @@ const buildColumns = (_PERF_MONTH: string, finCompare: boolean) => [
   h.accessor('chk_participant', { header: '인원',   size: 66, cell: i => num(i.getValue()) }),
   h.accessor('change_note',     { header: '변동 검토의견', size: 240, cell: txt, meta: { cellPopup: true } }),
   // 교육만족도(NPS) — 표 맨 끝(2026-12-15). KPI/경영현황 > KPI 취합 > '26년 실적(프로젝트) > 교육 만족도(NPS) 값을 프로젝트코드로 붙임(백엔드 performance._attach_kpi_nps).
-  // KPI에 없거나 미입력이면 '-'. 완료 전 보고단계의 값(조기입력 의심)은 툴팁에 단계를 밝힘. 계획 보기에는 없음(perfPlanColumnSet이 뺌)
+  // 진행이 '완료'인 줄만 값(없으면 미실시), 그 밖은 '-'. 완료 전 보고단계의 값(조기입력 의심)은 툴팁에 단계를 밝힘. 계획 보기에는 없음(perfPlanColumnSet이 뺌)
   h.accessor('kpi_nps',         { header: 'NPS', size: 86, enableSorting: true, meta: { filter: { type: 'number', unit: 'score' } },
     cell: i => {
       const v = i.getValue() as number | null | undefined;
-      if (v == null) return '-';
+      // 진행이 '완료'인 줄만 NPS 대상 — 값이 있으면 그 값, 없으면 '미실시'(KPI 취합의 N을 이 표에선 이렇게 표기, 2026-12-15 요청). 완료가 아닌 줄은 하이픈
+      if (v == null) return i.row.original.progress === '완료' ? NPS_NONE : '-';
       const stage = i.row.original.kpi_nps_stage;
       return <span title={stage ? `KPI 취합 '26년 실적(프로젝트) · ${stage} 보고 기준` : undefined}>{String(v)}</span>;
     } }),
