@@ -810,9 +810,11 @@ def api_extract_run():
         if _extract_status["running"]:
             # 책임님/본인 등 누가 지금 돌리고 있는지 보여줘서 "왜 안 눌리지"가 아니라
             # "아 지금 누가 쓰고 있구나"로 바로 알 수 있게(파일 바로가기의 동시열기 차단과 동일 원칙)
+            who = _extract_status["started_by"]
             return jsonify({
                 "ok": False,
-                "error": f"{_extract_status['started_by']}님이 이미 추출을 실행 중입니다",
+                # 자동 추출(extract_auto.AUTO_NAME)이 돌고 있을 땐 "자동 추출님이"가 어색해서 따로 문구
+                "error": "자동 추출이 이미 실행 중입니다" if who == "자동 추출" else f"{who}님이 이미 추출을 실행 중입니다",
             }), 409
         _extract_status.update({
             "running": True, "targets": targets, "mode": mode, "started_by": started_by,
@@ -869,6 +871,52 @@ def api_extract_coverage():
     except Exception as e:
         logger.exception("추출 현황 계산 실패")
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+def _start_auto_extract(on_started) -> bool:
+    """자동 추출(extract_auto) — 정해진 시각에 '증분' 추출을 관리자 화면의 버튼과 같은 경로(_extract_job)로 띄움.
+    이미 다른 추출이 돌고 있으면 False(예약 쪽이 grace 안에서 다시 시도). 끝나면 결과를 extract_auto 기록에 남김"""
+    import extract_auto
+    targets = [t for t in extract_auto.TARGETS if t in _EXTRACT_SCRIPTS]
+    with _extract_lock:
+        if _extract_status["running"]:
+            return False
+        _extract_status.update({
+            "running": True, "targets": targets, "mode": extract_auto.MODE, "started_by": extract_auto.AUTO_NAME,
+            "started_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "finished_at": None, "ok": None, "message": "", "cancelled": False,
+        })
+    on_started()
+
+    def run():
+        try:
+            _extract_job(targets, extract_auto.MODE)
+        except Exception as e:   # noqa: BLE001 — 작업이 예외로 죽어도 상태가 '실행 중'으로 남지 않게
+            logger.exception("자동 추출 실패")
+            with _extract_lock:
+                _extract_status.update({"running": False, "ok": False, "message": f"자동 추출 중 오류: {e}",
+                                        "finished_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+        with _extract_lock:
+            ok, msg = bool(_extract_status.get("ok")), str(_extract_status.get("message") or "")
+        extract_auto.record_result(ok, msg)
+
+    threading.Thread(target=run, name="auto-extract", daemon=True).start()
+    return True
+
+
+@app.route("/api/settings/extract-auto", methods=["GET", "PUT"])
+def api_extract_auto():
+    """PPT 자동 추출 일정(관리자 기능 > PPT 추출) — GET 설정·마지막 실행·다음 예정, PUT `{enabled, days:[0~6 월=0], times:["HH:MM"…≤2]}`(바꾼 항목만).
+    기본은 꺼짐. 켜면 서버가 그 시각에 재무·KPI·맨아워 '증분' 추출을 대신 실행(extract_auto.py)"""
+    if not _extract_key_valid(request):
+        return jsonify({"ok": False, "error": "권한이 없습니다"}), 403
+    import extract_auto
+    if request.method == "PUT":
+        try:
+            extract_auto.write_settings(request.get_json(silent=True) or {})
+        except ValueError as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
+    return jsonify({"ok": True, **extract_auto.status()})
 
 
 @app.route("/api/notifications")
@@ -1109,6 +1157,9 @@ if __name__ == "__main__":
     # 추출 알림 — 매일 아침 8시에 추출 현황을 세어 저장(놓쳤으면 지금 한 번). import 때가 아니라 여기서만 시작(extract_alerts.py)
     import extract_alerts
     extract_alerts.start_scheduler()
+    # PPT 자동 추출 — 관리자가 켠 PC에서만 정해진 시각에 증분 추출을 대신 실행(기본 꺼짐, extract_auto.py)
+    import extract_auto
+    extract_auto.start_scheduler(_start_auto_extract)
     try:
         from waitress import serve
         print(f"서버 시작: http://{API_HOST}:5000")

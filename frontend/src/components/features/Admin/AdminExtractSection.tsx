@@ -4,6 +4,7 @@ import {
   useAdminExtractViewModel, EXTRACT_TARGET_LABEL, EXTRACT_MODE_INFO, PICK_MODES, DISABLED_MODES, jobLabel, cleanupSummary,
 } from '@/hooks/viewmodels/useAdminExtractViewModel';
 import type { ExtractTarget } from '@/types/extract.types';
+import AutoExtractCard from './AutoExtractCard';
 import ExtractCoverage from './ExtractCoverage';
 import ExtractFilePicker from './ExtractFilePicker';
 import HealthExceptionList from './HealthExceptionList';
@@ -129,6 +130,9 @@ const AdminExtractSection = ({ extractJob, initialSelected }: Props) => {
           </span>
         )}
       </section>
+
+      {/* 자동 추출 — 정해진 시각에 서버가 증분 추출을 대신 실행(기본 꺼짐, 2026-12-15) */}
+      <AutoExtractCard />
 
       {/* 추출 현황 — 폴더 파일 수 vs 실제로 들어간 파일, 안 된 파일과 이유(2026-10-01) */}
       {/* 목록에서 체크한 파일은 위 '선택' 방식에 그대로 담김(같은 selectedFiles) — 아래 바에서 바로 다시 추출도 가능(2026-10-29) */}
