@@ -162,6 +162,15 @@ const buildColumns = (_PERF_MONTH: string, finCompare: boolean) => [
   h.accessor('chk_session',     { header: '차수',   size: 66, cell: i => num(i.getValue()) }),
   h.accessor('chk_participant', { header: '인원',   size: 66, cell: i => num(i.getValue()) }),
   h.accessor('change_note',     { header: '변동 검토의견', size: 240, cell: txt, meta: { cellPopup: true } }),
+  // 교육만족도(NPS) — 표 맨 끝(2026-12-15). KPI/경영현황 > KPI 취합 > '26년 실적(프로젝트) > 교육 만족도(NPS) 값을 프로젝트코드로 붙임(백엔드 performance._attach_kpi_nps).
+  // KPI에 없거나 미입력이면 '-'. 완료 전 보고단계의 값(조기입력 의심)은 툴팁에 단계를 밝힘. 계획 보기에는 없음(perfPlanColumnSet이 뺌)
+  h.accessor('kpi_nps',         { header: '교육만족도(NPS)', size: 118, enableSorting: true, meta: { filter: { type: 'number', unit: 'score' } },
+    cell: i => {
+      const v = i.getValue() as number | null | undefined;
+      if (v == null) return '-';
+      const stage = i.row.original.kpi_nps_stage;
+      return <span title={stage ? `KPI 취합 '26년 실적(프로젝트) · ${stage} 보고 기준` : undefined}>{String(v)}</span>;
+    } }),
   // h.accessor('tech_category',{ header: '미래기술분류', size: 148, cell: txt }),
   // h.accessor('biz_type',     { header: '사업구분',     size: 116, cell: txt }),
   // h.accessor('customer_type',{ header: '고객구분',     size: 136, cell: txt }),
@@ -242,7 +251,7 @@ const splitRevCost = (cols: ReturnType<typeof buildColumns>) =>
 export const PERF_VISIBLE: string[] = [
   'project_code', 'progress', 'project_name', 'team', 'part', 'manager',
   'plan_initial', 'plan_cost', 'jun_check_total', 'fin_jun_check_total', 'est_cost', 'fin_est_cost', 'est_gross',
-  'cost_labor', 'cost_overhead', 'cost_mgmt', 'operating_profit', 'profit_rate',
+  'cost_labor', 'cost_overhead', 'cost_mgmt', 'operating_profit', 'profit_rate', 'kpi_nps',
 ];
 
 const _visibleSet = new Set(PERF_VISIBLE);
@@ -315,6 +324,7 @@ export const perfPlanColumnSet = (): PerfColumnSet => {
   for (const raw of base) {
     const c = withoutFlags(raw);
     const id = _colId(c);
+    if (id === 'kpi_nps') continue;   // 교육만족도(NPS)는 실적 보기 전용 — 계획 시트엔 실적 NPS가 없음
     columns.push(PLAN_HEADERS[id] ? ({ ...c, header: PLAN_HEADERS[id] } as typeof c) : c);
     if (id === 'jun_check_total') {
       columns.push(h.accessor('plan_diff_amount', {

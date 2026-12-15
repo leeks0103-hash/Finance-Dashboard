@@ -6,11 +6,11 @@ export type ColumnFilterSpec =
   | { type: 'text' }
   /** 고르기 목록 — 값 목록은 table meta.filterOptions[열 id]에서 */
   | { type: 'select' }
-  /** 이상/이하 — eok는 억 단위로 입력(서버가 천원으로 바꿈), pct는 % 그대로. flags가 있으면 이상/이하 아래에 체크박스(같은 열 체크끼리 OR) */
-  | { type: 'number'; unit: 'eok' | 'pct'; flags?: readonly ColumnFilterFlag[] };
+  /** 이상/이하 — eok는 억 단위로 입력(서버가 천원으로 바꿈), pct는 % 그대로, score는 점수(교육만족도 NPS) 그대로. flags가 있으면 이상/이하 아래에 체크박스(같은 열 체크끼리 OR) */
+  | { type: 'number'; unit: 'eok' | 'pct' | 'score'; flags?: readonly ColumnFilterFlag[] };
 
 /** 걸린 필터 한 개 — 서버 apply_column_filters가 받는 모양 그대로(JSON) */
 export type ColumnFilterValue =
   | { id: string; type: 'text'; q: string }
   | { id: string; type: 'select'; values: string[] }
-  | { id: string; type: 'number'; unit: 'eok' | 'pct'; min: number | null; max: number | null; flags?: string[] };
+  | { id: string; type: 'number'; unit: 'eok' | 'pct' | 'score'; min: number | null; max: number | null; flags?: string[] };

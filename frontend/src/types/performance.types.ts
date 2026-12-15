@@ -27,6 +27,10 @@ export interface PerfProject {
   est_cost?:         number | null;
   /** 매출 이익 = 매출행 BH − 원가행 BH (천원, 엑셀 AR17 − AR18). 백엔드 계산 */
   est_gross?:        number | null;
+  /** 교육만족도(NPS) — KPI 취합 '26년 실적(프로젝트)' 값(점), 프로젝트코드로 매칭. KPI에 없거나 미입력이면 null (실적 보기만) */
+  kpi_nps?:          number | null;
+  /** 위 NPS 값이 나온 KPI 보고단계 — 완료가 아니면 조기입력일 수 있어 툴팁에 보임 */
+  kpi_nps_stage?:    string | null;
   /** 원가행 값 — 매출행과 값이 다른 필드만(백엔드 PERF_COST_SIDE_FIELDS). 표에서 "(원가)" 컬럼 */
   [costField: `cost__${string}`]: unknown;
   /** 진행 '완료' 줄에서 재무 이력(완료 단계)과 값이 다른 필드 — 'jun_check_total'(매출) / 'est_cost'(원가) */

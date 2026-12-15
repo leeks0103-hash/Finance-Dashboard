@@ -1084,6 +1084,30 @@ def _attach_finance_mismatch(rows: pd.DataFrame) -> pd.DataFrame:
     return rows
 
 
+def _attach_kpi_nps(rows: pd.DataFrame) -> pd.DataFrame:
+    """프로젝트 상세 맨 끝 '교육만족도(NPS)' 열(2026-12-15) — KPI 취합 '26년 실적(프로젝트)'의 NPS 값을 프로젝트코드로 붙인다.
+    kpi_nps(점수, 없으면 None) + kpi_nps_stage(그 값이 나온 KPI 보고단계 — 완료가 아니면 조기입력일 수 있어 화면 툴팁에 보임).
+    정식 코드만 매칭(임시 코드·코드 대신 프로젝트명이 채워진 행은 없음), KPI 쪽 규칙은 kpi.nps_actual_by_code.
+    KPI 파일을 못 읽어도 표는 그대로(열만 비움)."""
+    rows = rows.copy()
+    rows["kpi_nps"] = None
+    rows["kpi_nps_stage"] = None
+    if rows.empty:
+        return rows
+    try:
+        import kpi
+        nps = kpi.nps_actual_by_code(_perf_current_year or None)
+    except Exception:
+        logger.warning("교육만족도(NPS) 열 — KPI 데이터를 읽지 못함", exc_info=True)
+        return rows
+    if not nps:
+        return rows
+    codes = rows["project_code"].astype(str).str.strip()
+    rows["kpi_nps"] = codes.map(lambda c: nps[c]["value"] if c in nps else None)
+    rows["kpi_nps_stage"] = codes.map(lambda c: nps[c]["stage"] if c in nps else None)
+    return rows
+
+
 def _project_rows(rows: pd.DataFrame, with_finance: bool = True) -> pd.DataFrame:
     """매출행+원가행 → 프로젝트당 1행 + 완료 프로젝트 재무 대조. 프로젝트 상세 표·불일치 목록 공용.
     with_finance=False(계획 뷰): 재무 이력 대조 생략 — 대조 대상이 '당월 추정 매출·직접원가'인데 계획 시트 값은 27 계획이라 의미가 없음(빈 fin_mismatch만 채움)"""
@@ -1139,14 +1163,14 @@ def _flag_mask(rows: pd.DataFrame, col_id: str, flags: set) -> "pd.Series | None
 
 
 # 열 필터의 숫자 단위 → 데이터 단위. 실적 금액은 천원이라 '억' 입력값 × 100,000
-_CF_UNIT_SCALE = {"eok": 100_000, "pct": 1, "num": 1}
+_CF_UNIT_SCALE = {"eok": 100_000, "pct": 1, "num": 1, "score": 1}
 
 
 def apply_column_filters(rows: pd.DataFrame, raw: str, with_finance: bool = True) -> pd.DataFrame:
     """표 머리글 필터(2026-10-14). raw = JSON 배열
       {"id": 열, "type": "text", "q": "부분일치"}
       {"id": 열, "type": "select", "values": [...]}            — 파트는 원문자(①~) 뗀 값으로도 맞춤
-      {"id": 열, "type": "number", "unit": "eok"|"pct", "min": 2.1, "max": null}  — 이상/이하, 빈 값은 제외
+      {"id": 열, "type": "number", "unit": "eok"|"pct"|"score"(점수, 교육만족도 NPS), "min": 2.1, "max": null}  — 이상/이하, 빈 값은 제외
         + "flags": ["mismatch", "over_start"] (선택, 당월 추정 매출·직접원가 열만) — 상이/착수↑ 배지가 붙은 행만(같은 열 체크끼리 OR, min·max와 AND)
     모르는 열·잘못된 값은 무시(표가 깨지지 않게). with_finance=False(계획 뷰)는 배지가 없어 flags를 무시."""
     if not raw or rows.empty:
@@ -1235,6 +1259,8 @@ def _perf_detail_frame() -> pd.DataFrame:
 
     with_fin = request_view() == "actual"
     rows = _project_rows(rows, with_finance=with_fin)
+    if with_fin:   # 교육만족도(NPS) 열 — 실적 보기만(계획 시트엔 실적 NPS가 없음). 열 필터·정렬보다 먼저 붙여야 걸림
+        rows = _attach_kpi_nps(rows)
     # 열 필터(표 머리글 깔때기) — 합친 뒤 계산되는 열(당월 추정 직접원가·매출 이익 등)과 재무 대조 배지(상이·착수↑ 체크박스)도 걸려야 해서 _project_rows 다음
     rows = apply_column_filters(rows, request.args.get("cf", ""), with_finance=with_fin)
     # 전체 기준 정렬(표 머리글 클릭) — 페이지를 자르기 전에

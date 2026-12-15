@@ -233,7 +233,7 @@ const PerformanceActualPage = () => {
             sizeVersion={5}   // 4: 프로젝트코드 칸 164 → 230(2026-10-02) / 5: 머리글 끝 필터 깔때기 자리만큼 금액 열 넓힘(2026-10-14)
             // 예전 세션에 저장된 컬럼 표시/숨김 값이 그 뒤 추가된 컬럼(월별 컬럼·계획 대비 추정
             // 실적 차이 금액 등)을 계속 기본 숨김 취급하게 만들던 문제 — 저장값 1회 무효화
-            visibilityVersion={1}
+            visibilityVersion={2}   // 2: 교육만족도(NPS) 열 추가(2026-12-15) — 저장된 표시/숨김에 없던 열이 기본 숨김으로 남지 않게
             expandableRow={{
               getKey: (row) => String(row._row_num),
               excludeColumns: ['filename'],

@@ -20,7 +20,7 @@ interface Props {
 
 const W = 260;
 const EDGE = 12;
-const UNIT_LABEL = { eok: '억', pct: '%' } as const;
+const UNIT_LABEL = { eok: '억', pct: '%', score: '점' } as const;
 
 const parseNum = (s: string): number | null => {
   const t = s.replace(/,/g, '').trim();

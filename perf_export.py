@@ -37,7 +37,7 @@ _BORDER = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
 _WON = "#,##0"
 _PCT = '0.0"%"'
 
-# (헤더, 필드, 종류, 폭) — 화면 프로젝트 상세 기본 컬럼 순서. 종류: txt / won(천원→원) / pct / num
+# (헤더, 필드, 종류, 폭) — 화면 프로젝트 상세 기본 컬럼 순서. 종류: txt / won(천원→원) / pct / num / score(소수 그대로 — 60.9가 61로 안 잘리게 General)
 _MAIN_COLS = [
     ("NO.",               "_no",              "num", 6),    # 엑셀 줄 순서대로 1부터(정렬·필터와 무관하게 연속)
     ("프로젝트코드",       "project_code",     "txt", 20),
@@ -56,6 +56,7 @@ _MAIN_COLS = [
     ("관리비",             "cost_mgmt",        "won", 13),
     ("경상손익",           "operating_profit", "won", 15),
     ("손익률",             "profit_rate",      "pct", 9),
+    ("교육만족도(NPS)",    "kpi_nps",          "score", 14),   # KPI 취합 '26년 실적(프로젝트)' NPS — 프로젝트코드로 매칭(2026-12-15)
     ("확인 사항",          "_check",           "txt", 30),
 ]
 _EMPH_FIELDS = {"operating_profit", "profit_rate"}
@@ -148,10 +149,10 @@ def _finance_count(code, counts: dict[str, int], cache: dict[str, int]) -> int:
 
 
 def _write_value(cell, kind: str, v):
-    if kind in ("won", "pct", "num"):
+    if kind in ("won", "pct", "num", "score"):
         n = _num(v)
         cell.value = None if n is None else (round(n * 1000) if kind == "won" else n)
-        cell.number_format = _WON if kind == "won" else _PCT if kind == "pct" else "0"
+        cell.number_format = _WON if kind == "won" else _PCT if kind == "pct" else "General" if kind == "score" else "0"
         cell.alignment = Alignment(horizontal="right", vertical="center")
     else:
         cell.value = "" if v is None or (isinstance(v, float) and pd.isna(v)) else _clean_text(v)
@@ -273,7 +274,8 @@ def _describe_cf(raw: str) -> list[str]:
         elif f.get("type") == "select" and isinstance(f.get("values"), list) and f["values"]:
             out.append(f"{t}: {', '.join(map(str, f['values']))}")
         elif f.get("type") == "number":
-            u = "억" if f.get("unit") == "eok" else "%"
+            unit = f.get("unit")   # 문자열이 아닌 값(리스트 등)은 dict 키로 못 쓰니 먼저 거름
+            u = {"eok": "억", "score": "점"}.get(unit, "%") if isinstance(unit, str) else "%"
             lo, hi = f.get("min"), f.get("max")
             if lo is not None and hi is not None:
                 out.append(f"{t}: {lo}~{hi}{u}")
