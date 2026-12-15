@@ -110,6 +110,9 @@
   letter-spacing: 0.01em;
 }
 
+/* subLines — 보조 문구 줄 수 고정(넘치면 …) */
+.subClamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--sub-lines); overflow: hidden; line-height: 1.4; min-height: calc(var(--sub-lines) * 1.4em); }
+
 /* ── 스파크라인 — accent 색상 상속 ── */
 .sparkWrap {
   position: absolute;

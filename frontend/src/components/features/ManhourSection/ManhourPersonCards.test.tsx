@@ -95,6 +95,29 @@ describe('ManhourPersonCards — 공용 ChartCard 껍데기', () => {
     expect(container.querySelector('[class*="barGroupOpen"]')).toBeTruthy();
   });
 
+  it('펼치기는 목록을 갈아 끼우지 않고 나머지 막대를 항상 그려 둔 채 래퍼만 열고 닫는다(애니메이션용), 버튼은 aria-expanded·글자가 바뀜', () => {
+    const c = card('손호성');
+    c.bars = Array.from({ length: 8 }, (_, i) => ({ ...c.bars[0], key: `p${i}`, name: `프로젝트${i}`, revW: 80 - i, profitV: 1000 - i }));
+    const { container } = render(<ManhourPersonCards cards={[c]} focus="" onPick={() => {}} />);
+    const extras = () => [...container.querySelectorAll('[class*="extra"]:not([class*="extraInner"])')] as HTMLElement[];
+    expect(screen.getAllByText('프로젝트7')).toHaveLength(2);            // 접혀 있어도 DOM엔 있음(매출·경상손익 목록 각 1)
+    expect(extras().map(e => e.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+    const btn = screen.getByText(/외 3건 더 보기/).closest('button')!;
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(btn);
+    expect(extras().map(e => e.getAttribute('aria-hidden'))).toEqual(['false', 'false']);
+    expect(screen.getByText('접기').closest('button')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('더 보기 버튼을 눌러도 카드가 눌리지(담당자 선택) 않는다', () => {
+    const onPick = vi.fn();
+    const c = card('손호성');
+    c.bars = Array.from({ length: 7 }, (_, i) => ({ ...c.bars[0], key: `p${i}`, name: `프로젝트${i}`, revW: 80 - i, profitV: 1000 - i }));
+    render(<ManhourPersonCards cards={[c]} focus="" onPick={onPick} />);
+    fireEvent.click(screen.getByText(/더 보기/).closest('button')!);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('경상손익(이익) 막대는 매출 막대와 다른 색(gain)이고, 음수는 손실색 클래스', () => {
     const { result } = renderHook(() => useChartPalette());
     expect(result.current.gain).not.toBe(result.current.revenue);          // 같은 파랑이라 구분이 안 되던 것(2026-12-10)

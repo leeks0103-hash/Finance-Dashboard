@@ -36,6 +36,9 @@ export interface ManhourKpiCard {
   accent: KpiAccent;
   /** 마우스오버 — 정확한 원 단위 */
   title?: string;
+  /** 숫자 값 + 표시 함수 — 있으면 값이 바뀔 때 지금 값에서 새 값으로 부드럽게 이어 감(표시 규칙은 value와 같은 함수) */
+  num?: number | null;
+  fmt?: (n: number) => string;
 }
 
 /** 경상손익 안내 — 화면에 늘 밝힘(2026-12-10). 프로젝트 단위 값을 참여비율대로 나눈 배분값이지 개인의 실제 손익이 아니라서 */
@@ -54,23 +57,23 @@ export const buildKpiCards = (k: ManhourKpis, perf?: { year: number; month: numb
     const validLines = k.valid_lines ?? 0;
     const diffNames = (k.share_diff_projects ?? []).map(shortProjectName);
     return [
-      { id: 'rev', label: '담당 매출', value: money(k.revenue), accent: 'brand', title: exactWon(k.revenue),
+      { id: 'rev', label: '담당 매출', value: money(k.revenue), num: k.revenue, fmt: money, accent: 'brand', title: exactWon(k.revenue),
         sub: `참여 프로젝트 총매출 ${money(k.participating_total_revenue)} 중 ${pct1(k.rev_of_projects_pct)}` },
       // 직접원가 주석 처리(2026-12-10) — { id: 'dc', label: '담당 직접원가', value: money(k.direct_cost), accent: 'warn', ... sub: 직접원가율 }
-      { id: 'profit', label: '담당 경상손익', value: money(k.profit), accent: 'warn', title: exactWon(k.profit), sub: profitSub },
-      { id: 'projects', label: '참여 프로젝트', value: `${k.projects}건`, accent: 'purple', sub: stage || '-' },
-      { id: 'mm', label: '총 맨아워', value: mmText(k.mm), accent: 'brand', sub: `프로젝트 평균 ${mmText(meanMm)}` },
+      { id: 'profit', label: '담당 경상손익', value: money(k.profit), num: k.profit, fmt: money, accent: 'warn', title: exactWon(k.profit), sub: profitSub },
+      { id: 'projects', label: '참여 프로젝트', value: `${k.projects}건`, num: k.projects, fmt: n => `${Math.round(n)}건`, accent: 'purple', sub: stage || '-' },
+      { id: 'mm', label: '총 맨아워', value: mmText(k.mm), num: k.mm, fmt: mmText, accent: 'brand', sub: `프로젝트 평균 ${mmText(meanMm)}` },
       { id: 'check', label: '비율 검증', value: `${validLines}/${lines} 정상`, accent: bad.length ? 'loss' : 'brand',
         sub: diffNames.length ? `${diffNames.join(', ')}: 맨아워 비중 상이` : bad.length ? bad.map(b => `${shortProjectName(b.name || b.code)}: ${b.label}`).join(', ') : '모두 일치' },
     ];
   }
   return [
-    { id: 'rev', label: '총 매출', value: money(k.revenue), accent: 'brand', title: exactWon(k.revenue), sub: `프로젝트 ${k.projects}건 · ${basis}` },
+    { id: 'rev', label: '총 매출', value: money(k.revenue), num: k.revenue, fmt: money, accent: 'brand', title: exactWon(k.revenue), sub: `프로젝트 ${k.projects}건 · ${basis}` },
     // 직접원가 주석 처리(2026-12-10) — { id: 'dc', label: '총 직접원가', ... sub: 직접원가율 }
-    { id: 'profit', label: '총 경상손익', value: money(k.profit), accent: 'warn', title: exactWon(k.profit), sub: profitSub },
-    { id: 'people', label: '참여 인원', value: `${k.people}명`, accent: 'purple', title: exactWon(k.rev_per_head),
+    { id: 'profit', label: '총 경상손익', value: money(k.profit), num: k.profit, fmt: money, accent: 'warn', title: exactWon(k.profit), sub: profitSub },
+    { id: 'people', label: '참여 인원', value: `${k.people}명`, num: k.people, fmt: n => `${Math.round(n)}명`, accent: 'purple', title: exactWon(k.rev_per_head),
       sub: k.rev_per_head != null ? `인당 매출 ${money(k.rev_per_head)}` : '-' },
-    { id: 'mm', label: '총 맨아워', value: mmText(k.mm), accent: 'brand', sub: `프로젝트 평균 ${mmText(meanMm)}` },
+    { id: 'mm', label: '총 맨아워', value: mmText(k.mm), num: k.mm, fmt: mmText, accent: 'brand', sub: `프로젝트 평균 ${mmText(meanMm)}` },
     { id: 'check', label: '합계 검증', value: `${k.valid_projects}/${k.projects} 정상`, accent: bad.length ? 'loss' : 'brand',
       sub: bad.length ? `${bad.length}건 — ${[...new Set(bad.map(b => b.label))].join(', ')}` : '모두 일치' },
   ];

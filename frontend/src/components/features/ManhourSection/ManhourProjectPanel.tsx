@@ -97,7 +97,7 @@ const ManhourProjectPanel = ({ who, year, onClose, onDiff }: Props) => {
           defaultPageSize={10}
           pageSizeOptions={[10]}
           scrollable={false}
-          hint="행을 더블클릭하면 산출 근거"
+          hint="행 더블클릭 시 산출 과정"
           emptyIcon="list"
           emptyTitle="참여 프로젝트 없음"
           expandableRow={{

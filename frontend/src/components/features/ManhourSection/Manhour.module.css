@@ -28,9 +28,16 @@
 .chartScroll { overflow-x: hidden; overflow-y: hidden; }   /* 높이는 TSX의 CHART_H로 고정(인라인) */
 .chartScrollOn { overflow-y: auto; overscroll-behavior: contain; border-radius: 8px; box-shadow: inset 0 -10px 8px -10px var(--border); }
 .chartScroll:focus-visible { outline: 2px solid var(--brand-mid); outline-offset: 2px; }
-/* 카드 안 프로젝트 막대를 "더 보기"로 펼쳤을 때 — 100개여도 카드가 끝없이 길어지지 않게 안에서 스크롤 */
-.barGroupOpen { max-height: 190px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
-.pcard { min-width: 0; cursor: pointer; border-radius: var(--radius); text-align: left; transition: box-shadow 0.15s; }
+/* 카드 안 프로젝트 막대 펼치기(2026-12-15) — 처음 5개는 늘 보이고 나머지는 이 래퍼 안에서 높이 0 ↔ 내용 높이로 부드럽게(grid 0fr↔1fr, 다른 표 펼침과 같은 방식).
+   100개여도 카드가 끝없이 길어지지 않게 펼쳐진 목록은 안에서 스크롤. 접힌 동안은 visibility로 숨겨 툴팁·스크린리더에 안 잡히게(닫힐 땐 애니메이션이 끝난 뒤에 숨김) */
+.extra { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), visibility 0s linear var(--dur-base); }
+.barGroupOpen .extra { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s, 0s, 0s; }
+.extraInner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.barGroupOpen .extraInner { max-height: 160px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
+.pcard { min-width: 0; cursor: pointer; border-radius: var(--radius); text-align: left; transition: box-shadow var(--dur-fast) var(--ease-out);
+  animation: pcardIn var(--dur-slow) var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 7) * 40ms); }   /* 새로 생긴 카드만 아래서 살짝 떠오름(키가 사람 이름이라 같은 사람은 다시 안 재생) — 앞쪽 8장만 차례로 */
+@keyframes pcardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .pcard:hover { box-shadow: 0 0 0 1px var(--brand); }
 .pcardFocus, .pcardFocus:hover { box-shadow: 0 0 0 2px var(--brand); }
 .pcardHead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -46,7 +53,9 @@
 .miniRow { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 64px; gap: 8px; align-items: center; font-size: 0.76rem; padding: 2px 0; }
 .miniName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-sub); }
 .miniTrack { height: 12px; background: var(--bg-header); border-radius: 4px; overflow: hidden; }
-.miniTrack > i { display: block; height: 100%; min-width: 2px; border-radius: 4px; }
+.miniTrack > i { display: block; height: 100%; min-width: 2px; border-radius: 4px; transform-origin: left center;
+  animation: barGrow var(--dur-slow) var(--ease-out) both; transition: width var(--dur-slow) var(--ease-out); }   /* 처음엔 왼쪽에서 자라고, 값이 바뀌면 폭이 부드럽게 이동 */
+@keyframes barGrow { from { transform: scaleX(0); } to { transform: none; } }
 .miniRev { background: var(--brand); }
 .miniDc  { background: var(--warn); }   /* 직접원가 주석 처리(2026-12-10) — 안 쓰지만 복구용으로 남김 */
 .miniProfit { background: var(--profit); }   /* 경상손익 — 이익. 실제 색은 차트 색 역할 gain(초록)을 인라인으로 덮음 — 매출 막대(파랑)와 구분(2026-12-10) */
@@ -57,7 +66,16 @@
 /* 경상손익 출처·배분 가정 안내 — KPI 카드 바로 아래 한 줄(늘 보임) */
 .profitNote { margin: 8px 0 0; padding: 8px 12px; font-size: 0.76rem; line-height: 1.5; color: var(--text-muted); background: var(--bg-header); border: 1px solid var(--border-table); border-radius: 10px; }
 /* 카드 안 프로젝트 막대 펼치기 */
-.barsToggle { align-self: center; }
+/* "외 N건 더 보기" — 공용 Button(unstyled)의 시맨틱만 쓰고 모양은 카드 안에 어울리게: 테두리 없는 글자 버튼(카드 폭 전체가 눌림 영역), 호버에서만 옅은 바탕, 펼치면 화살표가 뒤집힘 */
+.barsToggle { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px; padding: 7px 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font: inherit; font-size: 0.76rem; font-weight: 600; letter-spacing: 0.01em;
+  cursor: pointer; user-select: none; -webkit-user-select: none;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.barsToggle:hover { background: var(--bg-subtle); color: var(--brand); }
+.barsToggle:active { background: var(--bg-header); }
+.barsToggle:focus-visible { outline: 2px solid var(--brand-mid); outline-offset: 1px; }
+.barsChevron { width: 12px; height: 12px; flex: none; transition: transform var(--dur-base) var(--ease-out); }
+.barsToggle[aria-expanded="true"] .barsChevron { transform: rotate(180deg); }
 /* 개인별 카드 더 보기 줄 */
 .moreRow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; }
 .moreInfo { font-size: 0.78rem; color: var(--text-muted); }
