@@ -56,7 +56,7 @@ _MAIN_COLS = [
     ("관리비",             "cost_mgmt",        "won", 13),
     ("경상손익",           "operating_profit", "won", 15),
     ("손익률",             "profit_rate",      "pct", 9),
-    ("교육만족도(NPS)",    "kpi_nps",          "score", 14),   # KPI 취합 '26년 실적(프로젝트)' NPS — 프로젝트코드로 매칭(2026-12-15)
+    ("NPS",               "kpi_nps",          "score", 9),   # KPI 취합 '26년 실적(프로젝트)' NPS — 프로젝트코드로 매칭(2026-12-15)
     ("확인 사항",          "_check",           "txt", 30),
 ]
 _EMPH_FIELDS = {"operating_profit", "profit_rate"}

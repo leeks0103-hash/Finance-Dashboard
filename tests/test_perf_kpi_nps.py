@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
+import finance
 import kpi
 import performance as P
 from perf_export import build_project_detail_xlsx
@@ -67,6 +68,14 @@ def test_rise_mega_codes_keep_their_own_row_value(kpi_rows):
     assert set(kpi.nps_actual_by_code()) == set(kpi._RISE_MEGA_CODES)
 
 
+@pytest.fixture(autouse=True)
+def finance_done(monkeypatch):
+    """재무 이력에 '완료' 보고가 있는 코드 — 기본은 테스트에서 쓰는 두 코드 모두 완료. 테스트가 finance_done.codes로 바꿈"""
+    state = {"codes": ["E111111111111", "E222222222222"], "stage": "완료"}
+    monkeypatch.setattr(finance, "get_df", lambda: pd.DataFrame({"project_code": state["codes"], "stage": state["stage"]}))
+    return state
+
+
 def _perf_rows():
     return pd.DataFrame({
         "project_code": ["E111111111111", "E222222222222", "생성예정", " E111111111111 "],
@@ -80,6 +89,30 @@ def test_attach_maps_by_code_and_leaves_others_empty(monkeypatch):
     # 빈 칸은 NaN/None — /api/performance/data가 JSON으로 보낼 때 null로 바꿈
     assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [77.5, None, None, 77.5]
     assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == ["중간", None, None, "중간"]
+
+
+def test_only_projects_with_a_finance_completion_report_get_nps(monkeypatch, finance_done):
+    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {
+        "E111111111111": {"value": 77.5, "stage": "완료"}, "E222222222222": {"value": 80.0, "stage": "착수"}})
+    finance_done["codes"] = ["E111111111111"]                       # 222는 재무 이력에 완료 보고가 없음
+    out = P._attach_kpi_nps(_perf_rows())
+    assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [77.5, None, None, 77.5]
+    assert out["kpi_nps_stage"].iloc[1] is None or pd.isna(out["kpi_nps_stage"].iloc[1])
+
+
+def test_other_finance_stages_do_not_count_as_completed(monkeypatch, finance_done):
+    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "완료"}})
+    for stage in ("착수", "중간", "추가완료"):
+        finance_done["stage"] = stage
+        assert P._attach_kpi_nps(_perf_rows())["kpi_nps"].isna().all(), stage
+
+
+def test_unreadable_finance_leaves_the_column_empty(monkeypatch):
+    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "완료"}})
+    def boom():
+        raise RuntimeError("재무 못 읽음")
+    monkeypatch.setattr(finance, "get_df", boom)
+    assert P._attach_kpi_nps(_perf_rows())["kpi_nps"].isna().all()
 
 
 def test_attach_passes_the_perf_sheet_year(monkeypatch):
@@ -116,7 +149,7 @@ def test_export_has_the_column(monkeypatch):
     rows = P._attach_kpi_nps(_perf_rows())
     ws = load_workbook(io.BytesIO(build_project_detail_xlsx(rows, ""))).active
     heads = [c.value for c in ws[5]]
-    col = heads.index("교육만족도(NPS)") + 1
-    assert heads.index("교육만족도(NPS)") < heads.index("확인 사항")
+    col = heads.index("NPS") + 1
+    assert heads.index("NPS") < heads.index("확인 사항")
     assert ws.cell(6, col).value == 60.9          # 61로 잘리지 않음
     assert ws.cell(7, col).value is None          # KPI에 없으면 빈 칸

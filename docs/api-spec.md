@@ -66,7 +66,7 @@
 | GET | `/api/performance/summary` | 집계 — 기준월(`base`)·합계·파트별·월별·원가 구성·진행률 등 (필터 `part`·`team`). **`?view=plan27`이면 계획 전용 응답**(`total.y26/y27/rate`·`by_part.rev26/rev27/…`(+`rev_per_head·profit_per_head·mgmt_per_head` = 27 계획 ÷ 현재 인원, 인원 없음·팀 필터로 여러 팀에 걸친 파트는 null)·`monthly`=계획 분배, `base`·누계·달성률 없음). `/data`·`/options`·`/data/export`도 `view`를 받음, `/insights`는 plan27에서 400·`/summary/breakdown`은 `available:false`. **`view=plan27`은 이 블루프린트의 모든 경로에서 관리자만 — 일반 사용자는 403 `{ok:false,error}`**(`performance._plan_view_admin_only`) |
 | GET | `/api/performance/summary/breakdown` | 차트 막대 하나의 산출 근거(`chart`·`series`·`key`) |
 | GET | `/api/performance/options` | 팀·파트·담당자 옵션 |
-| GET | `/api/performance/data` | 프로젝트 상세(프로젝트당 1행, 서버 페이지). 필터 `part`·`team`·`progress`·열 필터 `cf`(JSON). **실적 보기 행엔 `kpi_nps`(교육만족도 NPS 점수, KPI 취합 '26년 실적(프로젝트)'을 프로젝트코드로 매칭 — 없거나 미입력이면 null)·`kpi_nps_stage`(그 값의 KPI 보고단계)가 붙음**(2026-12-15). `cf` number 필터의 `unit`은 `eok`·`pct`·`score`(점수) |
+| GET | `/api/performance/data` | 프로젝트 상세(프로젝트당 1행, 서버 페이지). 필터 `part`·`team`·`progress`·열 필터 `cf`(JSON). **실적 보기 행엔 `kpi_nps`(교육만족도 NPS 점수, KPI 취합 '26년 실적(프로젝트)'을 프로젝트코드로 매칭 — 재무 이력에 '완료' 보고가 있는 프로젝트만, 없거나 미입력이면 null)·`kpi_nps_stage`(그 값의 KPI 보고단계)가 붙음**(2026-12-15). `cf` number 필터의 `unit`은 `eok`·`pct`·`score`(점수) |
 | GET | `/api/performance/data/export` | 프로젝트 상세 엑셀(같은 필터·정렬, 전체 페이지, 배지 포함) |
 | GET | `/api/performance/insights` | 목표 대비 부진·손실 저수익·코멘트 |
 | GET | `/api/performance/fin-mismatch` | **관리자** 완료 프로젝트 중 실적↔재무 이력 매출·직접원가 상이 목록 |

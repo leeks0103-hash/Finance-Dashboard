@@ -164,7 +164,7 @@ const buildColumns = (_PERF_MONTH: string, finCompare: boolean) => [
   h.accessor('change_note',     { header: '변동 검토의견', size: 240, cell: txt, meta: { cellPopup: true } }),
   // 교육만족도(NPS) — 표 맨 끝(2026-12-15). KPI/경영현황 > KPI 취합 > '26년 실적(프로젝트) > 교육 만족도(NPS) 값을 프로젝트코드로 붙임(백엔드 performance._attach_kpi_nps).
   // KPI에 없거나 미입력이면 '-'. 완료 전 보고단계의 값(조기입력 의심)은 툴팁에 단계를 밝힘. 계획 보기에는 없음(perfPlanColumnSet이 뺌)
-  h.accessor('kpi_nps',         { header: '교육만족도(NPS)', size: 118, enableSorting: true, meta: { filter: { type: 'number', unit: 'score' } },
+  h.accessor('kpi_nps',         { header: 'NPS', size: 86, enableSorting: true, meta: { filter: { type: 'number', unit: 'score' } },
     cell: i => {
       const v = i.getValue() as number | null | undefined;
       if (v == null) return '-';
