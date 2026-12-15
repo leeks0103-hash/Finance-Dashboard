@@ -43,6 +43,10 @@ interface UiStore {
   costView: 'bars' | 'dumbbell';
   setCostView: (v: 'bars' | 'dumbbell') => void;
 
+  /** 진도율(월별 실적 추이) 원가율 표시 — 막대 위 수치('floating') / 꺾은선('line')(2026-12-15). 소유자(useIsOwner)만 토글이 보이고 꺾은선도 소유자에게만 적용. 이 브라우저에 기억 */
+  costRateView: 'floating' | 'line';
+  setCostRateView: (v: 'floating' | 'line') => void;
+
   /** 알림 종에서 마지막으로 "확인한" 시점의 항목별 건수(2026-11-06) — 이보다 늘어난 게 있을 때만 빨간 점·팝업(메일함처럼).
    *  관리자마다 따로 봐야 해서 서버가 아니라 이 브라우저에 저장. 판정은 utils/notificationSeen */
   notificationSeen: Record<string, number> | null;
@@ -101,6 +105,9 @@ export const useUiStore = create<UiStore>()(
       costView: 'bars',
       setCostView: (v) => set({ costView: v === 'dumbbell' ? 'dumbbell' : 'bars' }),
 
+      costRateView: 'floating',
+      setCostRateView: (v) => set({ costRateView: v === 'line' ? 'line' : 'floating' }),
+
       notificationSeen: null,
       setNotificationSeen: (v) => set({ notificationSeen: v }),
 
@@ -121,7 +128,7 @@ export const useUiStore = create<UiStore>()(
       // 그래프 수치·표 실제값·재무 대조·투어 시청 여부·차트 색만 로컬에 저장 — 나머지는 세션 한정
       partialize: (s) => ({
         showChartLabels: s.showChartLabels, showRawValues: s.showRawValues, showFinCompare: s.showFinCompare, tourSeen: s.tourSeen, tourVersion: s.tourVersion,
-        chartColors: s.chartColors, planNoteDismissed: s.planNoteDismissed, openToolInstalled: s.openToolInstalled, achieveView: s.achieveView, costView: s.costView,
+        chartColors: s.chartColors, planNoteDismissed: s.planNoteDismissed, openToolInstalled: s.openToolInstalled, achieveView: s.achieveView, costView: s.costView, costRateView: s.costRateView,
         notificationSeen: s.notificationSeen,
       }),
       // 저장된 차트 색이 깨졌거나(직접 고친 localStorage·옛 형식) 모르는 값이면 버림
