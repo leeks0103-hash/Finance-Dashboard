@@ -365,8 +365,8 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
         for ci, (_, field, kind, _) in enumerate(cols, 1):
             c = ws.cell(r, ci)
             _write_value(c, kind, rec.get(field))
-            if field == "kpi_nps" and str(rec.get("progress") or "").strip() != "완료":
-                c.value = "-"   # 진행이 완료가 아니면 NPS 대상이 아님 — 화면과 같이 하이픈
+            if field == "kpi_nps" and str(rec.get("kpi_nps_stage") or "").strip() != "완료":
+                c.value = "-"   # KPI 취합에 완료 보고가 없으면 NPS 대상이 아님 — 화면과 같이 하이픈
             c.border = _BORDER
             if field in _EMPH_FIELDS:
                 c.fill = PatternFill("solid", fgColor=_EMPH_BG)

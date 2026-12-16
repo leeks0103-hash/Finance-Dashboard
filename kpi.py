@@ -669,6 +669,31 @@ def nps_actual_by_code(year: int | None = None) -> "dict[str, dict]":
     return out
 
 
+def nps_completed_codes(year: int | None = None) -> "set[str]":
+    """KPI 취합에 보고단계 '완료' 행이 있는 정식 프로젝트코드(NPS 값이 비어 있어도 포함) — 프로젝트 상세 NPS 열의
+    '완료 보고는 있는데 NPS 미입력(미실시)' vs '완료 보고 자체가 없음(-)' 구분용(2026-12-16: 실적 엑셀 '진행'이 아니라 KPI 보고단계 기준).
+    year 처리는 nps_actual_by_code와 같음(수행연도를 못 읽는 행은 포함)."""
+    df = get_kpi_df()
+    if df.empty:
+        return set()
+    code_col  = next((c for c in df.columns if "프로젝트코드" in str(c)), None)
+    stage_col = next((c for c in df.columns if "보고단계" in str(c)), None)
+    year_col  = next((c for c in df.columns if "수행연도" in str(c)), None)
+    if code_col is None or stage_col is None:
+        return set()
+    out: set = set()
+    for _, r in df.iterrows():
+        code = _real_code(r[code_col])
+        if not code or str(r[stage_col]).strip() != _COMPLETE_STAGE:
+            continue
+        if year is not None and year_col is not None:
+            ym = re.search(r"\d{4}", str(r[year_col]))
+            if ym and int(ym.group()) != year:
+                continue
+        out.add(code)
+    return out
+
+
 def _compute_achieve_rates(kpi_items: list, part: str | None = None,
                             exclude_files: set[str] | None = None) -> list:
     """

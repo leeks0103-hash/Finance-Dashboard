@@ -81,6 +81,18 @@ def test_rise_mega_codes_keep_their_own_row_value(kpi_rows):
     assert set(kpi.nps_actual_by_code()) == set(kpi._RISE_MEGA_CODES)
 
 
+def test_completed_codes_include_empty_nps_but_not_other_stages(kpi_rows):
+    kpi_rows([
+        ["E111111111111", "2026년", "SW", "완료", "N"],            # 완료 보고는 있으나 NPS 미입력 → 포함(화면 미실시)
+        ["E222222222222", "2026년", "SW", "착수", "70"],            # 완료 보고 없음 → 제외
+        ["E333333333333", "2025년", "SW", "완료", "60"],
+        ["생성예정", "2026년", "SW", "완료", "90"],                 # 임시 코드 제외
+        ["E444444444444", "2026년", "SW", "추가완료", "90"],        # 정확히 '완료'만
+    ])
+    assert kpi.nps_completed_codes(2026) == {"E111111111111"}
+    assert kpi.nps_completed_codes() == {"E111111111111", "E333333333333"}
+
+
 def _perf_rows():
     return pd.DataFrame({
         "project_code": ["E111111111111", "E222222222222", "생성예정", " E111111111111 "],
@@ -89,36 +101,43 @@ def _perf_rows():
     })
 
 
+def _patch_kpi(monkeypatch, nps, done=None):
+    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: nps)
+    monkeypatch.setattr(kpi, "nps_completed_codes", lambda year=None: set(nps) if done is None else set(done))
+
+
 def test_attach_maps_by_code_and_leaves_others_empty(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "중간"}})
+    _patch_kpi(monkeypatch, {"E111111111111": {"value": 77.5, "stage": "완료"}})
     out = P._attach_kpi_nps(_perf_rows())
     # 빈 칸은 NaN/None — /api/performance/data가 JSON으로 보낼 때 null로 바꿈
     assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [77.5, None, None, 77.5]
-    assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == ["중간", None, None, "중간"]
+    assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == ["완료", None, None, "완료"]
 
 
-def test_only_completed_rows_get_nps(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {
-        "E111111111111": {"value": 77.5, "stage": "중간"}, "E222222222222": {"value": 80.0, "stage": "완료"}})
+def test_perf_progress_is_ignored_only_kpi_completion_counts(monkeypatch):
+    """실적 엑셀 진행이 '착수'여도 KPI가 완료면 NPS가 붙는다(2026-12-16). KPI에 완료 보고가 없으면 진행이 완료여도 안 붙음"""
+    _patch_kpi(monkeypatch, {"E111111111111": {"value": 77.5, "stage": "완료"}})
     rows = _perf_rows()
-    rows["progress"] = ["착수", "완료", "완료", "추가완료"]          # 111은 완료가 아니라 KPI에 값이 있어도 안 붙음, 정확히 '완료'만
+    rows["progress"] = ["착수", "완료", "완료", "추가완료"]
     out = P._attach_kpi_nps(rows)
-    assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [None, 80.0, None, None]
-    assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == [None, "완료", None, None]
+    assert [None if pd.isna(v) else v for v in out["kpi_nps"]] == [77.5, None, None, 77.5]
+    assert [None if pd.isna(v) else v for v in out["kpi_nps_stage"]] == ["완료", None, None, "완료"]
 
 
-def test_completed_row_without_kpi_value_stays_empty(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 77.5, "stage": "완료"}})
-    out = P._attach_kpi_nps(_perf_rows())          # 222는 완료인데 KPI에 값 없음 → None(화면 N)
-    assert pd.isna(out["kpi_nps"].iloc[1])
+def test_kpi_completed_without_value_is_marked_done_with_no_score(monkeypatch):
+    # 222는 KPI 완료 보고는 있는데 NPS 미입력 → 점수 None + stage '완료'(화면·엑셀 미실시)
+    _patch_kpi(monkeypatch, {"E111111111111": {"value": 77.5, "stage": "완료"}}, done={"E111111111111", "E222222222222"})
+    out = P._attach_kpi_nps(_perf_rows())
+    assert pd.isna(out["kpi_nps"].iloc[1]) and out["kpi_nps_stage"].iloc[1] == "완료"
 
 
 def test_attach_passes_the_perf_sheet_year(monkeypatch):
     seen = {}
     monkeypatch.setattr(P, "_perf_current_year", 2026)
     monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: seen.setdefault("y", year) and {})
+    monkeypatch.setattr(kpi, "nps_completed_codes", lambda year=None: seen.setdefault("y2", year) and set())
     P._attach_kpi_nps(_perf_rows())
-    assert seen["y"] == 2026
+    assert seen["y"] == 2026 and seen["y2"] == 2026
 
 
 def test_attach_survives_unreadable_kpi(monkeypatch):
@@ -130,7 +149,7 @@ def test_attach_survives_unreadable_kpi(monkeypatch):
 
 
 def test_column_filter_and_sort_work_with_missing_values(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {
+    _patch_kpi(monkeypatch, {
         "E111111111111": {"value": 60.9, "stage": "완료"}, "E222222222222": {"value": 85.0, "stage": "완료"}})
     rows = P._attach_kpi_nps(_perf_rows())
     spec = json.dumps([{"id": "kpi_nps", "type": "number", "unit": "score", "min": 70, "max": None}])
@@ -143,13 +162,13 @@ def test_column_filter_and_sort_work_with_missing_values(monkeypatch):
 
 
 def test_export_has_the_column(monkeypatch):
-    monkeypatch.setattr(kpi, "nps_actual_by_code", lambda year=None: {"E111111111111": {"value": 60.9, "stage": "완료"}})
+    _patch_kpi(monkeypatch, {"E111111111111": {"value": 60.9, "stage": "완료"}}, done={"E111111111111", "E222222222222"})
     rows = P._attach_kpi_nps(_perf_rows())
-    rows.loc[2, "progress"] = "착수"                 # 완료가 아닌 줄
+    rows["progress"] = ["착수", "착수", "완료", "완료"]   # 진행은 안 봄 — 첫 줄은 진행이 착수여도 KPI 완료라 값이 나옴
     ws = load_workbook(io.BytesIO(build_project_detail_xlsx(rows, ""))).active
     heads = [c.value for c in ws[5]]
     col = heads.index("NPS") + 1
     assert heads.index("NPS") < heads.index("확인 사항")
     assert ws.cell(6, col).value == 60.9          # 61로 잘리지 않음
-    assert ws.cell(7, col).value == "미실시"      # 완료인데 KPI 값 없음 → 미실시
-    assert ws.cell(8, col).value == "-"           # 완료가 아니면 하이픈
+    assert ws.cell(7, col).value == "미실시"      # KPI 완료 보고는 있는데 NPS 미입력 → 미실시
+    assert ws.cell(8, col).value == "-"           # KPI에 완료 보고가 없으면 하이픈(진행이 완료여도)

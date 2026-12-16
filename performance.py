@@ -1123,10 +1123,10 @@ def _attach_finance_mismatch(rows: pd.DataFrame) -> pd.DataFrame:
 
 def _attach_kpi_nps(rows: pd.DataFrame) -> pd.DataFrame:
     """프로젝트 상세 맨 끝 '교육만족도(NPS)' 열(2026-12-15) — KPI 취합 '26년 실적(프로젝트)'의 NPS 값을 프로젝트코드로 붙인다.
-    kpi_nps(점수, 없으면 None) + kpi_nps_stage(그 값이 나온 KPI 보고단계 — 완료가 아니면 조기입력일 수 있어 화면 툴팁에 보임).
-    정식 코드만 매칭(임시 코드·코드 대신 프로젝트명이 채워진 행은 없음), KPI 쪽 규칙은 kpi.nps_actual_by_code.
-    **프로젝트 상세의 진행이 '완료'인 줄만**(2026-12-15 요청) — 완료 줄은 KPI 값이 있으면 그 값, 없으면 None(화면·엑셀 'N'),
-    완료가 아닌 줄은 KPI에 값이 있어도 붙이지 않음(화면·엑셀 '-', 조기입력 값 노출 방지). 진행 '완료'는 정확히 그 값만.
+    kpi_nps(점수, 없으면 None) + kpi_nps_stage('완료' = KPI 취합에 완료 보고가 있음, 없으면 None).
+    정식 코드만 매칭(임시 코드·코드 대신 프로젝트명이 채워진 행은 없음), KPI 쪽 규칙은 kpi.nps_actual_by_code·nps_completed_codes.
+    **KPI 취합 보고단계가 '완료'인 프로젝트만**(2026-12-16 요청 — 실적 엑셀 '진행' 칸은 보지 않음, 진행이 아직 '착수'여도 KPI가 완료면 노출):
+    완료 보고가 있으면 NPS 값(있으면 그 값, 미입력이면 None → 화면·엑셀 '미실시'), 완료 보고가 없으면 kpi_nps_stage도 None('-', 조기입력 값 노출 방지).
     KPI 파일을 못 읽어도 표는 그대로(열만 비움)."""
     rows = rows.copy()
     rows["kpi_nps"] = None
@@ -1135,16 +1135,18 @@ def _attach_kpi_nps(rows: pd.DataFrame) -> pd.DataFrame:
         return rows
     try:
         import kpi
-        nps = kpi.nps_actual_by_code(_perf_current_year or None)
+        year = _perf_current_year or None
+        nps = kpi.nps_actual_by_code(year)
+        done_codes = kpi.nps_completed_codes(year)
     except Exception:
         logger.warning("교육만족도(NPS) 열 — KPI 데이터를 읽지 못함", exc_info=True)
         return rows
-    if not nps:
+    done_codes = set(done_codes) | set(nps)   # 값이 있는 코드는 정의상 완료 보고가 있음
+    if not done_codes:
         return rows
     codes = rows["project_code"].astype(str).str.strip()
-    done = rows["progress"].astype(str).str.strip() == "완료"
-    rows["kpi_nps"] = [nps[c]["value"] if d and c in nps else None for c, d in zip(codes, done)]
-    rows["kpi_nps_stage"] = [nps[c]["stage"] if d and c in nps else None for c, d in zip(codes, done)]
+    rows["kpi_nps"] = [nps[c]["value"] if c in nps else None for c in codes]
+    rows["kpi_nps_stage"] = ["완료" if c in done_codes else None for c in codes]
     return rows
 
 

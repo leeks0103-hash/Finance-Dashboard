@@ -166,13 +166,13 @@ const buildColumns = (_PERF_MONTH: string, finCompare: boolean) => [
   h.accessor('chk_participant', { header: '인원',   size: 66, cell: i => num(i.getValue()) }),
   h.accessor('change_note',     { header: '변동 검토의견', size: 240, cell: txt, meta: { cellPopup: true } }),
   // 교육만족도(NPS) — 표 맨 끝(2026-12-15). KPI/경영현황 > KPI 취합 > '26년 실적(프로젝트) > 교육 만족도(NPS) 값을 프로젝트코드로 붙임(백엔드 performance._attach_kpi_nps).
-  // 진행이 '완료'인 줄만 값(없으면 미실시), 그 밖은 '-'. 완료 전 보고단계의 값(조기입력 의심)은 툴팁에 단계를 밝힘. 계획 보기에는 없음(perfPlanColumnSet이 뺌)
+  // KPI 취합 보고단계가 '완료'인 프로젝트만 값(미입력이면 미실시), KPI에 완료 보고가 없으면 '-'. 실적 엑셀의 진행 칸은 보지 않음(2026-12-16). 계획 보기에는 없음(perfPlanColumnSet이 뺌)
   h.accessor('kpi_nps',         { header: 'NPS', size: 86, enableSorting: true, meta: { filter: { type: 'number', unit: 'score' } },
     cell: i => {
       const v = i.getValue() as number | null | undefined;
-      // 진행이 '완료'인 줄만 NPS 대상 — 값이 있으면 그 값, 없으면 '미실시'(KPI 취합의 N을 이 표에선 이렇게 표기, 2026-12-15 요청). 완료가 아닌 줄은 하이픈
-      if (v == null) return i.row.original.progress === '완료' ? NPS_NONE : '-';
-      const stage = i.row.original.kpi_nps_stage;
+      const stage = i.row.original.kpi_nps_stage;   // 백엔드가 '완료'를 줌 = KPI 취합에 완료 보고가 있음
+      // 완료 보고는 있는데 NPS 미입력이면 '미실시'(KPI 취합의 N을 이 표에선 이렇게 표기, 2026-12-15 요청), 완료 보고가 없으면 하이픈
+      if (v == null) return stage === '완료' ? NPS_NONE : '-';
       return <span title={stage ? `KPI 취합 '26년 실적(프로젝트) · ${stage} 보고 기준` : undefined}>{String(v)}</span>;
     } }),
   // h.accessor('tech_category',{ header: '미래기술분류', size: 148, cell: txt }),
