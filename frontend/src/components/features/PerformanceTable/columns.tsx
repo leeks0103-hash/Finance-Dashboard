@@ -2,7 +2,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { HighlightText, CopyText } from '@/components/ui';
 import type { HideableColumn } from '@/components/ui/DataTable';
 import type { CellBadge } from '@tanstack/react-table';
-import type { PerfProject } from '@/types/performance.types';
+import type { PerfProject, PerfExtraCol } from '@/types/performance.types';
 import { formatEokOrRaw, formatPctOrRaw, formatPercent, formatNum, stripPartPrefix } from '@/utils';
 import { countFinanceHistory } from '@/utils/projectCode';
 import styles from './columns.module.css';
@@ -260,7 +260,10 @@ export const PERF_VISIBLE: string[] = [
 
 const _visibleSet = new Set(PERF_VISIBLE);
 
-const _colId = (c: unknown) => (c as { accessorKey: string }).accessorKey;
+// accessorKey가 없는 컬럼(추가 열 — accessorFn + id)도 id로 식별
+const _colId = (c: unknown) => (c as { accessorKey?: string; id?: string }).accessorKey ?? (c as { id: string }).id;
+const EXTRA_PREFIX = 'extra__';
+const _isExtraId = (id: string) => id.startsWith(EXTRA_PREFIX);
 
 export interface PerfColumnSet {
   columns:       ReturnType<typeof splitRevCost>;
@@ -270,16 +273,38 @@ export interface PerfColumnSet {
   hideable:      HideableColumn[];
 }
 
-// 기준월·재무 대조 모드별로 한 번만 만듦 — 같은 조합이면 같은 참조라 표가 컬럼을 다시 계산하지 않음
+/** 실적 엑셀에 새로 생겨 자동 추가된 열 한 개 — 서버가 준 키(`extra__머리글`)·머리글을 값 그대로 보여줌(계산·정렬·필터 없음, 2026-12-16).
+ *  키에 점·공백이 들어 있을 수 있어 accessorKey(경로 해석) 대신 accessorFn + id를 씀 */
+const extraColumn = (e: PerfExtraCol) => h.accessor(
+  (row: PerfProject) => (row as unknown as Record<string, unknown>)[e.key],
+  {
+    id: e.key,
+    header: e.label,
+    size: 120,
+    enableSorting: false,
+    cell: i => {
+      const v = i.getValue();
+      return v == null || v === '' ? '-' : txt({ getValue: () => String(v), table: i.table });
+    },
+    meta: { cellPopup: true },
+  },
+) as unknown as ReturnType<typeof buildColumns>[number];
+
+// 기준월·재무 대조 모드·추가 열 목록별로 한 번만 만듦 — 같은 조합이면 같은 참조라 표가 컬럼을 다시 계산하지 않음
 const _cache = new Map<string, PerfColumnSet>();
-export const perfColumnSet = (month: string, finCompare = false): PerfColumnSet => {
-  const cacheKey = `${month}|${finCompare}`;
+export const perfColumnSet = (month: string, finCompare = false, extraCols: PerfExtraCol[] = []): PerfColumnSet => {
+  const cacheKey = `${month}|${finCompare}|${extraCols.map(e => e.key).join('')}`;
   const hit = _cache.get(cacheKey);
   if (hit) return hit;
-  const columns = splitRevCost(buildColumns(month, finCompare));
+  const base = splitRevCost(buildColumns(month, finCompare));
+  // 추가 열은 NPS(맨 끝 — 2026-12-15 요청) 바로 앞에
+  const npsAt = base.findIndex(c => _colId(c) === 'kpi_nps');
+  const extra = extraCols.map(extraColumn);
+  const columns = npsAt < 0 ? [...base, ...extra] : [...base.slice(0, npsAt), ...extra, ...base.slice(npsAt)];
   const set: PerfColumnSet = {
     columns,
-    defaultHidden: Object.fromEntries(columns.map(_colId).filter(id => !_visibleSet.has(id)).map(id => [id, false])),
+    // 추가 열은 기본 표시(새 열이 생긴 걸 바로 알아보게) — 숨기고 싶으면 컬럼 메뉴에서
+    defaultHidden: Object.fromEntries(columns.map(_colId).filter(id => !_visibleSet.has(id) && !_isExtraId(id)).map(id => [id, false])),
     hideable: columns
       .map(c => ({ id: _colId(c), label: String((c as { header?: unknown }).header ?? '') }))
       .filter(c => c.id !== 'project_code'),

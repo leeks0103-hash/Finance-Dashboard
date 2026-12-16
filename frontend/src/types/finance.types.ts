@@ -107,6 +107,8 @@ export type ReloadResponse =
 export interface PagedResponse<T> {
   data:  T[];
   total: number;
+  /** 프로젝트 상세(/performance/data)만 — 실적 엑셀에 새로 생겨 코드 수정 없이 자동 추가된 열(2026-12-16). 값은 행의 `key` 필드에 그대로 */
+  extra_cols?: { key: string; label: string }[];
 }
 
 export interface PageParams {

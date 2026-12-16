@@ -279,6 +279,13 @@ def _finance_count(code, counts: dict[str, int], cache: dict[str, int]) -> int:
 
 
 def _write_value(cell, kind: str, v):
+    if kind == "raw":   # 추가 열(extra__) — 숫자는 숫자로, 나머지는 글자로 그대로
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and not pd.isna(v):
+            cell.value = v
+            cell.number_format = "General"
+            cell.alignment = Alignment(horizontal="right", vertical="center")
+            return
+        kind = "text"
     if kind in ("won", "pct", "num", "score"):
         n = _num(v)
         cell.value = None if n is None else (round(n * 1000) if kind == "won" else n)
@@ -320,8 +327,12 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
     for c in ("B3", "F3", "J3"):
         ws[c].font = Font(size=9, color=_MUTED)
 
+    # 새로 생긴 열(코드 수정 없이 자동 추가된 extra__ 열, 2026-12-16) — 기본 열 뒤에 글자·숫자 그대로
+    from perf_autoupdate import is_extra, extra_label
+    cols = list(_MAIN_COLS) + [(extra_label(c), c, "raw", 16) for c in rows.columns if is_extra(c)]
+
     head_row = 5
-    for ci, (title, _, _, width) in enumerate(_MAIN_COLS, 1):
+    for ci, (title, _, _, width) in enumerate(cols, 1):
         c = ws.cell(head_row, ci, title)
         c.font = Font(bold=True, color=_NAVY)
         c.fill = PatternFill("solid", fgColor=_HEAD_BG)
@@ -331,7 +342,7 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
     ws.row_dimensions[head_row].height = 22
     ws.freeze_panes = ws.cell(head_row + 1, 3)
 
-    col_of = {field: ci for ci, (_, field, _, _) in enumerate(_MAIN_COLS, 1)}
+    col_of = {field: ci for ci, (_, field, _, _) in enumerate(cols, 1)}
     count_cache: dict[str, int] = {}
     stage_cache: dict[str, str] = {}
     fin_entries: list[tuple[int, str, str]] = []
@@ -351,7 +362,7 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
             f"{label}({'매출' if f == 'jun_check_total' else '직접원가'})"
             for f, items in badges.items() for _, label, _ in items)
 
-        for ci, (_, field, kind, _) in enumerate(_MAIN_COLS, 1):
+        for ci, (_, field, kind, _) in enumerate(cols, 1):
             c = ws.cell(r, ci)
             _write_value(c, kind, rec.get(field))
             if field == "kpi_nps" and str(rec.get("progress") or "").strip() != "완료":
@@ -376,7 +387,7 @@ def build_project_detail_xlsx(rows: pd.DataFrame, condition: str, fin_counts: di
 
     # 머리글 자동 필터(엑셀에서 열별로 거를 수 있게)
     if r > head_row:
-        ws.auto_filter.ref = f"A{head_row}:{get_column_letter(len(_MAIN_COLS))}{r}"
+        ws.auto_filter.ref = f"A{head_row}:{get_column_letter(len(cols))}{r}"
 
     if fin_df is not None:
         _add_finance_sheet(wb, fin_entries, fin_df)

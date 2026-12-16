@@ -1,5 +1,8 @@
 // 단위: 천원 (백엔드에서 그대로 반환)
 
+/** 실적 엑셀에 새로 생겨 자동 추가된 열 — key는 행 데이터의 필드 이름(`extra__머리글`) */
+export interface PerfExtraCol { key: string; label: string }
+
 export interface PerfProject {
   // 식별
   tech_category:     string;
@@ -31,6 +34,8 @@ export interface PerfProject {
   kpi_nps?:          number | null;
   /** 위 NPS 값이 나온 KPI 보고단계 — 완료가 아니면 조기입력일 수 있어 툴팁에 보임 */
   kpi_nps_stage?:    string | null;
+  /** 새로 생겨 자동 추가된 열 값(`extra__머리글`) — 계산에 안 쓰고 엑셀 값 그대로(글자·숫자·빈 값) */
+  [extraField: `extra__${string}`]: string | number | boolean | null | undefined;
   /** 원가행 값 — 매출행과 값이 다른 필드만(백엔드 PERF_COST_SIDE_FIELDS). 표에서 "(원가)" 컬럼 */
   [costField: `cost__${string}`]: unknown;
   /** 진행 '완료' 줄에서 재무 이력(완료 단계)과 값이 다른 필드 — 'jun_check_total'(매출) / 'est_cost'(원가) */

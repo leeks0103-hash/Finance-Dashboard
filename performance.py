@@ -393,9 +393,15 @@ def _learned_col_maps() -> dict:
         return {}
 
 
-def perf_col_map(sheet: str) -> "dict | None":
-    """시트 → 열 매핑. 코드에 적은 맵(_PERF_COL_MAPS) 우선, 없으면 업로드로 학습한 맵"""
-    return _PERF_COL_MAPS.get(sheet) or _learned_col_maps().get(sheet)
+def perf_col_map(sheet: str, path: "str | None" = None) -> "dict | None":
+    """시트 → 열 매핑. **그 파일 전용으로 학습한 맵**(키 "파일명|시트", path를 줄 때) → 코드에 적은 맵(_PERF_COL_MAPS) → 시트 이름으로 학습한 맵 순.
+    같은 시트 이름인데 열이 달라진 새 버전 파일이 옛 맵에 덮이지 않게 파일 전용 맵을 먼저 봄(2026-12-16)"""
+    learned = _learned_col_maps()
+    if path:
+        hit = learned.get(f"{os.path.basename(path)}|{sheet}")
+        if hit:
+            return hit
+    return _PERF_COL_MAPS.get(sheet) or learned.get(sheet)
 
 
 def _plan_overhead_from_block(raw: "pd.DataFrame", rev_plan_sum: float, cost_plan_sum: float, col: str = "plan_initial") -> "float | None":
@@ -462,6 +468,32 @@ def _plan_mgmt_profit_from_block(raw: "pd.DataFrame", rev_plan_sum: float, cost_
         return None
 
 
+def _clean_extra_value(v):
+    """추가 열 셀 값 정리 — 빈 칸·NaN은 None, 숫자는 그대로(정수로 떨어지면 int), 날짜는 YYYY-MM-DD, 나머지는 공백 뗀 글자"""
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if isinstance(v, (int, float, np.integer, np.floating)):
+        f = float(v)
+        return int(f) if f.is_integer() and abs(f) < 1e15 else f
+    if isinstance(v, (datetime, pd.Timestamp)):
+        return v.strftime("%Y-%m-%d")
+    t = str(v).strip()
+    return t or None
+
+
+def _extra_cols(df: pd.DataFrame) -> list:
+    """프로젝트 상세 표에 붙일 추가 열 목록 [{key, label}] — 필터 후 0행이어도 열이 안 사라지게 필터 전 프레임에서 뽑음"""
+    from perf_autoupdate import is_extra, extra_label
+    return [{"key": c, "label": extra_label(c)} for c in df.columns if is_extra(c)]
+
+
 def read_perf_frame(path: str, sheet: "str | None" = None, col_map: "dict | None" = None, view: "str | None" = None):
     """실적 엑셀 한 시트를 읽어 정리한 DataFrame + (시트명, 연, 월). 캐시·전역값은 안 건드림 —
     load_perf_excel(대시보드 캐시)과 업로드 검증(perf_upload)이 같은 규칙으로 읽게 공용(2026-10-14).
@@ -482,7 +514,7 @@ def read_perf_frame(path: str, sheet: "str | None" = None, col_map: "dict | None
         view = view or ("plan27" if is_plan_sheet(resolved_sheet) else "actual")
         logger.info("실적 시트 선택: %s (%s)", resolved_sheet, view)
 
-        col_map = col_map or perf_col_map(resolved_sheet)
+        col_map = col_map or perf_col_map(resolved_sheet, path)
         if not col_map:
             raise ValueError(
                 f"시트 '{resolved_sheet}'에 대한 컬럼맵이 없습니다. 관리자 기능 > 실적현황 파일 업데이트로 올리면 "
@@ -496,6 +528,11 @@ def read_perf_frame(path: str, sheet: "str | None" = None, col_map: "dict | None
             usecols=col_indices,
         )
     df.columns = [col_map[i] for i in col_indices]
+    # 추가 열(extra__머리글, perf_autoupdate) — 새로 생긴 열을 코드 수정 없이 값 그대로 보여주는 용도(2026-12-16). 계산에는 안 쓰임.
+    # JSON·엑셀에 바로 나가도록 숫자/글자/빈 값(None)으로만 정리
+    from perf_autoupdate import is_extra
+    for _c in [c for c in df.columns if is_extra(c)]:
+        df[_c] = df[_c].map(_clean_extra_value).astype(object)
     if view == "plan27":
         # 계획 시트엔 없는 실적 전용 필드(jun_actual·jun_est 등)는 빈 열로 — 표·병합 코드가 열 이름을 그대로 찾아서 KeyError가 안 나게
         for _f in sorted(_ALL_PERF_FIELDS - set(df.columns)):
@@ -691,9 +728,9 @@ def load_perf_excel():
     for path in cands:
         mtime = safe_mtime(path)
         try:
-            if good.get("file") == path and good.get("mtime") == mtime and perf_col_map(good.get("sheet", "")):
+            if good.get("file") == path and good.get("mtime") == mtime and perf_col_map(good.get("sheet", ""), path):
                 df, sheet, year, month = read_perf_frame(path, good["sheet"])
-            elif path != cands[0] and perf_col_map(perf_autoupdate_sheet(path) or ""):
+            elif path != cands[0] and perf_col_map(perf_autoupdate_sheet(path) or "", path):
                 # 최신 파일이 실패해 내려온 직전 파일 — 이미 아는 시트면 그대로 읽음
                 df, sheet, year, month = read_perf_frame(path)
             else:
@@ -780,7 +817,7 @@ def load_plan_excel() -> pd.DataFrame:
             continue   # 이 파일엔 계획 시트가 없음 — 오류 아님, 다음(직전) 파일을 봄
         mtime = safe_mtime(path)
         try:
-            if good.get("file") == path and good.get("mtime") == mtime and perf_col_map(good.get("sheet", "")):
+            if good.get("file") == path and good.get("mtime") == mtime and perf_col_map(good.get("sheet", ""), path):
                 df, sheet, year, _ = read_perf_frame(path, good["sheet"], view="plan27")
             elif not PERF_AUTO_UPDATE:
                 df, sheet, year, _ = read_perf_frame(path, sheet, view="plan27")
@@ -1273,8 +1310,9 @@ def _perf_detail_frame() -> pd.DataFrame:
 @perf_bp.route("/api/performance/data")
 def api_perf_data():
     rows = _perf_detail_frame()
+    extra = _extra_cols(_df_for_request())   # 새로 생긴 열(코드 수정 없이 표에 자동 추가) — 필터로 0행이어도 열 목록은 유지
     if rows.empty:
-        return jsonify({"data": [], "total": 0})
+        return jsonify({"data": [], "total": 0, "extra_cols": extra})
     total = len(rows)
 
     page, page_size = parse_page_args(request.args, 200)
@@ -1284,7 +1322,7 @@ def api_perf_data():
     # (2026-10-02 표가 "0건"으로 보였던 원인) → None(null)으로 바꿔 보냄
     page_df = rows.iloc[start:start + page_size]
     page_df = page_df.astype(object).where(pd.notna(page_df), None)
-    return jsonify({"data": page_df.to_dict(orient="records"), "total": total})
+    return jsonify({"data": page_df.to_dict(orient="records"), "total": total, "extra_cols": extra})
 
 
 @perf_bp.route("/api/performance/data/export")

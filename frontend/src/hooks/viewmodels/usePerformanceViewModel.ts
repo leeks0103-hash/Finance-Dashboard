@@ -117,6 +117,8 @@ export interface PerformanceViewModel {
   kpiCards:      PerfKpiCard[];
   byPart:        PerfPartRow[];
   projects:      PerfProject[];
+  /** 실적 엑셀에 새로 생겨 코드 수정 없이 자동 추가된 열 — 프로젝트 상세 표 끝에 붙임(2026-12-16) */
+  extraCols:     { key: string; label: string }[];
   parts:         string[];
   selectedParts: string[];
   togglePart:    (part: string) => void;
@@ -426,6 +428,7 @@ export const usePerformanceViewModel = (): PerformanceViewModel => {
     isEmpty: !isLoading && !total,
     kpiCards, byPart,
     projects,
+    extraCols: paged?.extraCols ?? [],
     period,
     parts: options?.parts ?? [], selectedParts, togglePart, resetFilters: reset,
 

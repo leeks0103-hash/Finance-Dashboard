@@ -9,10 +9,13 @@ import type { ColumnFilterValue } from '@/types/columnFilter.types';
 import { STALE_5MIN, GC_10MIN } from './queryClient';
 
 /** select: rows/total로 정규화 — ViewModel 변환 불필요 */
+const NO_EXTRA: { key: string; label: string }[] = [];
 const selectPerfPage = (raw: PagedResponse<PerfProject>) => ({
   rows:    raw.data,
   total:   raw.total,
   isEmpty: raw.total === 0,
+  /** 새로 생겨 자동 추가된 열(2026-12-16) — 응답에 없으면(옛 서버) 빈 목록 */
+  extraCols: raw.extra_cols ?? NO_EXTRA,
 });
 
 export const usePerformanceData = (page: PageParams, progress = '', columnFilters: ColumnFilterValue[] = []) => {

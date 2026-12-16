@@ -42,6 +42,20 @@ REQUIRED_FIELDS = [
     "cost_mgmt", "operating_profit", "profit_rate_raw", "plan_diff_amount",
 ] + [f"chk_m{m:02d}" for m in range(1, 13)]
 
+# 새로 생긴 열 — 코드를 못 고쳐도 표에 "추가 열"로 보이게(2026-12-16). 열 맵의 필드 이름이 `extra__<머리글 원문>`이면 그 열을 읽어 값 그대로 보여줌.
+# 달이 바뀌어도 머리글이 같으면 align_map이 다른 열처럼 다음 시트로 따라가고, 없어지면 조용히 사라짐(필수 열·H-chat 대상이 아님)
+EXTRA_PREFIX = "extra__"
+MAX_EXTRA_COLS = 30       # 이보다 많이 "새로 생겼다"고 나오면 열이 엉뚱하게 맞춰진 것으로 보고 추가 열을 안 만듦
+_MIN_MATCH_FOR_EXTRAS = 0.8   # 기준 머리글 중 이만큼은 이번 시트에서 찾아져야 "새 열"을 믿음(양식이 통째로 바뀌었으면 새 열 판단 안 함)
+
+
+def is_extra(field: str) -> bool:
+    return str(field).startswith(EXTRA_PREFIX)
+
+
+def extra_label(field: str) -> str:
+    return str(field)[len(EXTRA_PREFIX):]
+
 
 # ── 머리글 ─────────────────────────────────────────────────────
 def header_labels(path: str, sheet: str) -> list[str]:
@@ -87,9 +101,24 @@ def align_map(ref_labels: list[str], ref_map: dict[int, str], new_labels: list[s
         elif tag in ("insert", "replace"):
             changes.append(f"{_col(j1)}~{_col(j2 - 1)}열 새로 생김: {', '.join(repr(x) for x in new_labels[j1:j2] if x) or '(빈 머리글)'}")
         if tag in ("delete", "replace") and (i2 - i1) != (j2 - j1):
-            gone = [ref_labels[i] for i in range(i1, i2) if ref_map.get(i)]
+            gone = [ref_labels[i] for i in range(i1, i2) if ref_map.get(i) and not is_extra(ref_map[i])]
             if gone:
                 changes.append(f"기준 시트의 {', '.join(repr(x) for x in gone)} 열을 새 시트에서 못 찾음")
+    # 순서 대조(difflib)가 못 맞춘 열 — 열이 통째로 재배치돼 순서가 뒤바뀐 경우(2026-12-16: "컬럼이 확 개편될 수 있다").
+    # 머리글 글자(달·연도 뺀)가 이번 시트에서 정확히 한 곳에만 있고 아직 안 쓰인 열이면 그 열로 봄. 같은 글자가 여럿이면 추측하지 않음(H-chat·계산식 검증 몫)
+    used_new = set(old_to_new.values())
+    moved: list[str] = []
+    for i, f in sorted(ref_map.items()):
+        if i in old_to_new or i >= len(a) or not a[i]:
+            continue
+        cands = [j for j, lab in enumerate(b) if lab == a[i] and j not in used_new]
+        if len(cands) == 1:
+            old_to_new[i] = cands[0]
+            used_new.add(cands[0])
+            if not is_extra(f):
+                moved.append(f"'{ref_labels[i]}' {_col(i)}열 → {_col(cands[0])}열")
+    if moved:
+        changes.append("순서가 바뀐 열을 머리글로 찾음: " + ", ".join(moved))
     # 열이 밀린 구간 — "+1칸(R열부터)"처럼 밀리기 시작한 새 열 기준
     first_by_shift: dict[int, int] = {}
     for i, j in sorted(old_to_new.items()):
@@ -99,8 +128,34 @@ def align_map(ref_labels: list[str], ref_map: dict[int, str], new_labels: list[s
         changes.insert(0, "열 위치 이동: " + ", ".join(
             f"{'+' if s > 0 else ''}{s}칸({_col(j)}열부터)" for s, j in sorted(first_by_shift.items(), key=lambda x: x[1])))
     new_map = {old_to_new[i]: f for i, f in ref_map.items() if i in old_to_new}
-    missing = [f for i, f in ref_map.items() if i not in old_to_new]
+    missing = [f for i, f in ref_map.items() if i not in old_to_new and not is_extra(f)]   # 추가 열은 사라져도 필수 아님
     return new_map, changes, missing
+
+
+def find_new_columns(ref_labels: list[str], new_labels: list[str], col_map: dict[int, str]) -> dict[int, str]:
+    """기준 머리글(지난 시트)에 없던 새 열 → {열 번호: "extra__머리글"} (2026-12-16).
+    머리글 글자(달·연도 숫자 뺀)가 기준 시트에 없던 열만 새 열 — 위치가 옮겨졌거나 순서가 뒤바뀐 열은 새 열이 아님. col_map에 이미 있는 열은 제외.
+    기준 머리글이 이번 시트에서 80% 미만만 찾아지면(양식이 통째로 바뀜) 판단하지 않고 빈 결과 — 엉뚱한 기준에서 가짜 새 열이 쏟아지는 것 방지"""
+    a = [_norm(x) for x in ref_labels]
+    b = [_norm(x) for x in new_labels]
+    ref_set = {x for x in a if x}
+    new_set = {x for x in b if x}
+    if not ref_set or len(ref_set & new_set) / len(ref_set) < _MIN_MATCH_FOR_EXTRAS:
+        return {}
+    taken = {f for f in col_map.values() if is_extra(f)}
+    out: dict[int, str] = {}
+    for j, lab in enumerate(b):
+        label = (new_labels[j] if j < len(new_labels) else "").strip()
+        if not lab or lab in ref_set or j in col_map:
+            continue
+        field, n = EXTRA_PREFIX + label, 2
+        while field in taken:
+            field, n = f"{EXTRA_PREFIX}{label} ({n})", n + 1
+        taken.add(field)
+        out[j] = field
+        if len(out) > MAX_EXTRA_COLS:
+            return {}
+    return out
 
 
 def _col(i: int) -> str:
@@ -316,9 +371,42 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
             sheet = performance._resolve_perf_sheet(sheets)
         st["sheet"] = sheet
 
-        col_map = performance.perf_col_map(sheet)
+        col_map = performance.perf_col_map(sheet, path)
+        orig_map = dict(col_map) if col_map else None
+        had_sheet_map = bool(performance.perf_col_map(sheet))   # 시트 이름만으로 아는 맵이 있었나(없으면 시트 이름 기준으로도 학습해 둠)
         method = "기존 매핑"
         new_labels = None
+        new_cols: dict[int, str] = {}   # 이번에 새로 발견한 열(추가 열)
+        heal = ""                       # 기존 매핑으로 못 읽어 자동 정렬로 복구한다면 그 이유
+
+        def _fail(msg: str) -> ValueError:
+            return ValueError(f"기존 매핑 실패({heal}) → 자동 정렬도 실패: {msg}" if heal else msg)
+
+        def _read_check(cm: dict):
+            df_, _s, year_, month_ = performance.read_perf_frame(path, sheet, cm, view=view)
+            checks_ = validate(df_, view)
+            return df_, year_, month_, checks_, [c["name"] for c in checks_ if not c["ok"]]
+
+        result = None
+        if col_map:
+            # 기존 매핑을 먼저 시험 — 같은 시트 이름인데 열이 끼어들어 밀린 새 파일이면 여기서 막히고(검증 실패) 아래 자동 정렬로 복구(2026-12-16).
+            # 통과해도, 지난번 머리글에 없던 새 열(덧붙은 열 포함)은 "추가 열"로 같이 읽음(실적 보기만)
+            try:
+                if view == "actual":
+                    new_labels = header_labels(path, sheet)
+                    snap = _load_ref_snapshot(view)
+                    if snap:
+                        new_cols = find_new_columns(snap["labels"], new_labels, col_map)
+                trial = {**col_map, **new_cols}
+                result = _read_check(trial)
+                if result[4]:
+                    raise ValueError("계산식 검증 실패: " + " / ".join(result[4]))
+                col_map = trial
+                if new_cols:
+                    method = f"기존 매핑 + 새 열 {len(new_cols)}개"
+            except Exception as e:
+                heal, result, new_cols, col_map = str(e), None, {}, None
+                logger.warning("실적 기존 열 매핑으로 못 읽음 — 자동 정렬로 복구 시도: %s", e)
         if not col_map:
             # 기준 — ① 같은 파일 안 이미 아는 같은 종류 시트 중 가장 최근(대상보다 이전) ② 직전 파일의 시트
             # ③ 마지막으로 잘 읽힌 시트의 머리글 스냅샷(data/perf_ref_labels.json — 직전 파일을 치워도 남음)
@@ -326,7 +414,7 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
             ref_desc = ""
             known = []
             for name in sheets:
-                if name == sheet or not performance.perf_col_map(name):
+                if name == sheet or not performance.perf_col_map(name, path):
                     continue
                 if view == "plan27":
                     if performance.is_plan_sheet(name):
@@ -337,12 +425,13 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                         known.append(((int(m.group(1)), int(m.group(2)), m.group(3) == "집계"), name))
             if known:
                 ref_name = max(known)[1]
-                ref_map = performance.perf_col_map(ref_name)
+                ref_map = performance.perf_col_map(ref_name, path)
                 ref_labels = header_labels(path, ref_name)
                 ref_desc = ref_name
-            elif prev_good and prev_good.get("file") and os.path.exists(prev_good["file"]) and \
-                    performance.perf_col_map(prev_good.get("sheet", "")):
-                ref_map = performance.perf_col_map(prev_good["sheet"])
+            elif prev_good and prev_good.get("file") and prev_good["file"] != path and os.path.exists(prev_good["file"]) and \
+                    performance.perf_col_map(prev_good.get("sheet", ""), prev_good["file"]):
+                # (prev_good 파일이 지금 파일과 같은 경로면 건너뜀 — 같은 파일을 고쳐 다시 저장한 경우 그 머리글은 이미 새 내용이라 기준이 못 됨)
+                ref_map = performance.perf_col_map(prev_good["sheet"], prev_good["file"])
                 ref_labels = header_labels(prev_good["file"], prev_good["sheet"])
                 ref_desc = f"{prev_good['sheet']} · {os.path.basename(prev_good['file'])}"
             else:
@@ -351,11 +440,12 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                     ref_map, ref_labels = snap["map"], snap["labels"]
                     ref_desc = f"{snap['sheet']} · 저장된 머리글"
             if not ref_map:
-                raise ValueError(f"'{sheet}' 시트의 열을 맞출 기준 시트가 없습니다(아는 같은 종류 시트 없음)")
-            new_labels = header_labels(path, sheet)
+                raise _fail(f"'{sheet}' 시트의 열을 맞출 기준 시트가 없습니다(아는 같은 종류 시트 없음)")
+            if new_labels is None:
+                new_labels = header_labels(path, sheet)
             col_map, changes, missing = align_map(ref_labels, ref_map, new_labels)
-            method = f"자동 정렬(기준: {ref_desc})"
-            st["changes"] = changes
+            method = f"자동 정렬{'(복구)' if heal else ''}(기준: {ref_desc})"
+            st["changes"] = ([f"기존 열 매핑으로는 읽지 못해 머리글 대조로 다시 맞춤: {heal}"] if heal else []) + changes
             if missing:
                 found = ai_fill_missing(missing, ref_labels, ref_map, new_labels, col_map)
                 if found:
@@ -367,26 +457,38 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                     st["changes"].append("끝내 못 찾은 열(빈 칸으로 둠): " + ", ".join(still))
             lack = [f for f in REQUIRED_FIELDS if f not in col_map.values()]
             if lack:
-                raise ValueError("필수 열을 못 찾음: " + ", ".join(lack))
+                raise _fail("필수 열을 못 찾음: " + ", ".join(lack))
+            if view == "actual":
+                new_cols = find_new_columns(ref_labels, new_labels, col_map)
+                col_map.update(new_cols)
+            result = _read_check(col_map)
+            if result[4]:
+                raise _fail("계산식 검증 실패: " + " / ".join(result[4]))
         st["method"] = method
+        if new_cols:
+            names = [extra_label(f) for f in new_cols.values()]
+            st["new_columns"] = names
+            st["changes"] = list(st.get("changes") or []) + [
+                f"새 열 {len(names)}개를 '추가 열'로 표에 자동 추가(코드 수정 없이 값 그대로 표시): " + ", ".join(repr(x) for x in names)]
 
-        df, sheet, year, month = performance.read_perf_frame(path, sheet, col_map, view=view)
-        st["checks"] = validate(df, view)
+        df, year, month, st["checks"], failed = result
         st["totals"] = _totals(df, view)
         st["base"] = {"year": year, "month": month} if view == "actual" else {"year": year}
-        failed = [c["name"] for c in st["checks"] if not c["ok"]]
-        if failed:
+        if failed:   # (위에서 이미 걸러지지만 방어)
             raise ValueError("계산식 검증 실패: " + " / ".join(failed))
 
-        if method != "기존 매핑":
-            _save_learned_map(sheet, col_map)
+        if orig_map is None or col_map != orig_map:
+            # 이 파일 전용(파일명|시트)으로 항상 학습 — 같은 시트 이름의 다른 버전 파일이 이 맵에 덮이지 않게. 시트 이름만으로 아는 맵이 없던 새 시트는 예전처럼 시트 이름으로도 학습
+            _save_learned_map(f"{os.path.basename(path)}|{sheet}", col_map)
+            if not had_sheet_map:
+                _save_learned_map(sheet, col_map)
         # 검증을 통과한 시트의 머리글·열 맵을 다음 새 파일의 기준으로 저장 — 이 파일을 data/에서 치워도 자동 정렬이 계속됨
         try:
             _save_ref_snapshot(view, sheet, new_labels if new_labels is not None else header_labels(path, sheet), col_map)
         except Exception:
             logger.warning("기준 머리글 스냅샷 저장 실패 — 다음 파일은 직전 파일이 있어야 자동 정렬됨", exc_info=True)
         st["ok"] = True
-        st["summary"] = ai_summary(sheet, method, st["changes"], st["checks"], st["totals"]) if method != "기존 매핑" else ""
+        st["summary"] = ai_summary(sheet, method, st["changes"], st["checks"], st["totals"]) if method.startswith("자동 정렬") else ""
         write_status(st, view)
         logger.info("실적 새 파일 준비 완료(%s): %s / %s (%s)", view, st["file"], sheet, method)
         return df, sheet, year, month, st

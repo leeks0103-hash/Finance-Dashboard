@@ -82,7 +82,7 @@ const PerformanceActualPage = () => {
   const vm = usePerformanceViewModel();
   // 프로젝트 상세 컬럼 — 머리글의 "N월 실적"이 실제로 읽은 시트의 기준월을 따름
   const finCompare = useUiStore(s => s.showFinCompare);
-  const perfCols = perfColumnSet(vm.period.month, finCompare);
+  const perfCols = perfColumnSet(vm.period.month, finCompare, vm.extraCols);
   const rawValues = useUiStore(s => s.showRawValues);
   // 재무 이력 보유 코드↔건수 — 프로젝트코드 셀의 배지용 (한 번 받아 캐시)
   const financeCodes = useFinanceCodes();
