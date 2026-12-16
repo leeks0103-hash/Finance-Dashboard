@@ -20,8 +20,10 @@ interface Row {
   file: string;
   finance?: CoverageStatus;
   kpi?: CoverageStatus;
-  /** 데이터 이상(Navbar "!" 배지)에 걸린 이유 — 있으면 목록 맨 위·빨간 행 */
+  /** 데이터 이상(Navbar "!" 배지)·재무 불일치에 걸린 이유 — 있으면 목록 맨 위. 데이터 이상은 빨간 행, 재무 불일치만이면 노란 행(2026-12-16) */
   issues?: string[];
+  /** issues가 전부 재무 불일치(실적 ↔ 재무 이력 금액 상이)뿐 — "수정 필요"가 아니라 "확인 필요"라 노란 행 */
+  warnOnly?: boolean;
   /** 담당자가 '수정 완료'를 누른 시각·사람 — 빨간 행 그대로 두고 배지(재추출할 파일), 빨간 행 중 맨 위 */
   ack?: { at: string; by: string };
 }
@@ -47,10 +49,12 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
   const [pinned] = useState(() => new Set(selected));
 
   // 데이터 이상("!")에 걸린 파일 → 이유. '생성 예정'류(pending)는 배지에 안 뜨므로 제외
-  const issuesByFile = useMemo(() => {
+  const { issuesByFile, hardIssueFiles } = useMemo(() => {
     const m = new Map<string, string[]>();
-    const add = (f: string, why: string) => {
+    const hard = new Set<string>();   // 재무 불일치 말고 다른 데이터 이상이 있는 파일 — 이런 파일은 노랑이 아니라 빨강
+    const add = (f: string, why: string, soft = false) => {
       if (!f) return;
+      if (!soft) hard.add(f);
       const list = m.get(f) ?? [];
       if (!list.includes(why)) list.push(why);
       m.set(f, list);
@@ -61,8 +65,8 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
     }
     for (const a of health?.finished_anomalies ?? []) add(a.filename, '완료 보고에 매출·직접원가 외 값');
     // 재무 불일치 — PPT 값이 틀렸을 수도, 실적 엑셀이 틀렸을 수도 있어 "수정 필요"가 아니라 "확인 필요"로 표기
-    for (const r of finMismatch) add(r.fin_filename, `실적 ↔ 재무 이력 금액 상이(${r.project_code}) — PPT 또는 실적 엑셀 확인`);
-    return m;
+    for (const r of finMismatch) add(r.fin_filename, `실적 ↔ 재무 이력 금액 상이(${r.project_code}) — PPT 또는 실적 엑셀 확인`, true);
+    return { issuesByFile: m, hardIssueFiles: hard };
   }, [health, finMismatch]);
 
   const rows = useMemo<Row[]>(() => {
@@ -72,6 +76,7 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
         const r = map.get(it.file) ?? { file: it.file };
         r[t] = it.status;
         r.issues = issuesByFile.get(it.file);
+        r.warnOnly = r.issues ? !hardIssueFiles.has(it.file) : undefined;
         r.ack = health?.acks?.[it.file];
         map.set(it.file, r);
       }
@@ -80,7 +85,7 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
     const rank = (r: Row) => (pinned.has(r.file) ? -100 : 0) + (r.issues ? (r.ack ? -20 : -10) : 0) + Math.min(
       r.finance ? STATUS_RANK[r.finance] : 9, r.kpi ? STATUS_RANK[r.kpi] : 9);
     return [...map.values()].sort((a, b) => rank(a) - rank(b) || a.file.localeCompare(b.file, 'ko'));
-  }, [data, issuesByFile, health, pinned]);
+  }, [data, issuesByFile, hardIssueFiles, health, pinned]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const q = query.trim().toLowerCase();
@@ -117,7 +122,7 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
             ...(usable ? [] : ['지금 고른 대상(재무/KPI/맨아워)의 추출 범위가 아닌 파일'])].join('\n');
           return (
             <li key={r.file}>
-              <label className={`${styles.item} ${usable ? '' : styles.itemOff} ${r.issues ? styles.itemIssue : ''}`}
+              <label className={`${styles.item} ${usable ? '' : styles.itemOff} ${r.issues ? (r.warnOnly ? styles.itemWarn : styles.itemIssue) : ''}`}
                 title={tip}>
                 <input
                   type="checkbox"
@@ -126,7 +131,7 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
                   disabled={disabled || (!usable && !selectedSet.has(r.file))}
                 />
                 <span className={styles.file}>
-                  {r.issues && <span className={styles.issueMark} aria-label="데이터 이상">!</span>}
+                  {r.issues && <span className={`${styles.issueMark} ${r.warnOnly ? styles.issueMarkWarn : ''}`} aria-label={r.warnOnly ? '재무 불일치' : '데이터 이상'}>!</span>}
                   {r.file}
                   {r.ack && <span className={styles.ackBadge}>✓ 수정 완료</span>}
                 </span>

@@ -73,10 +73,14 @@
   text-align: center;
 }
 
-/* 데이터 이상(Navbar "!" 배지)에 걸린 파일 — 맨 위, 빨간 행 */
+/* 데이터 이상(Navbar "!" 배지)에 걸린 파일 — 맨 위, 빨간 행. 재무 불일치(실적 ↔ 재무 이력 금액 상이)만 걸린 파일은 노란 행(.itemWarn, 2026-12-16 —
+   PPT가 틀렸는지 실적 엑셀이 틀렸는지 모르는 "확인 필요"라 "수정 필요"인 빨강과 구분) */
 .itemIssue { background: color-mix(in srgb, var(--danger) 9%, transparent); }
 .itemIssue:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); }
 .itemIssue .file { color: var(--danger); font-weight: 600; }
+.itemWarn { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.itemWarn:hover { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.itemWarn .file { color: var(--warn); font-weight: 600; }
 .issueMark {
   display: inline-grid;
   place-items: center;
@@ -90,6 +94,8 @@
   font-weight: 700;
   vertical-align: 1px;
 }
+
+.issueMarkWarn { background: var(--warn); }
 
 /* 담당자가 '수정 완료'를 누른 파일 — 빨간 행은 그대로, 파일명 뒤 배지(이 파일만 다시 추출하면 됨) */
 .ackBadge {
