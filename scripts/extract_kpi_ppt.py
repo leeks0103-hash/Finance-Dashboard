@@ -600,6 +600,20 @@ def cleanup_stale_rows(data_ws, all_records: List[List]) -> int:
     return len(rows_to_delete)
 
 
+def drop_conflict_rows_for_files(conflict_ws, basenames) -> int:
+    """'코드충돌' 시트에서 지금 다시 처리하는 파일이 기존/신규 파일로 적힌 옛 기록만 지움(재무 추출과 같은 규칙).
+    선택·실패 재추출(RETRY_MODE)은 시트 전체를 비우지 않아(일부 파일만 재처리) 코드를 고친 파일의 옛 충돌이
+    몇 번을 다시 추출해도 남았음(2026-12-16 HR지원팀 이러닝 사례). 여전히 충돌이면 이어지는 처리에서 다시 기록됨."""
+    names = {normalize_text(b) for b in basenames if b}
+    rows = [
+        r for r in range(2, conflict_ws.max_row + 1)
+        if normalize_text(conflict_ws.cell(r, 4).value) in names or normalize_text(conflict_ws.cell(r, 5).value) in names
+    ]
+    for r in reversed(rows):
+        conflict_ws.delete_rows(r)
+    return len(rows)
+
+
 def upsert_data_rows(ws, rows: List[List], conflict_ws=None) -> Tuple[int, int]:
     inserted = 0
     updated = 0
@@ -1327,6 +1341,10 @@ def main():
         logger.info(f"[retry] {'지정된 실패 파일' if ONLY_LIST else 'AIP 실패 목록'} {len(all_target_files)}개 재처리 시작")
         _retry_remaining = [str(p) for p, _ in all_target_files]
         # 목록은 성공 시에만 제거 — 재실패 파일은 유지
+        # 일부 파일만 재처리라 위의 '시트 전체 비우기'는 건너뜀 — 대신 재처리하는 파일이 연관된 옛 충돌 기록만 지움
+        dropped = drop_conflict_rows_for_files(conflict_ws, [p.name for p, _ in all_target_files])
+        if dropped:
+            logger.info(f"[retry] 재처리 파일의 옛 코드충돌 기록 {dropped}건 제거 (여전히 충돌이면 다시 기록됨)")
     else:
         all_target_files = get_all_target_files(
             ROOT_DIR,
