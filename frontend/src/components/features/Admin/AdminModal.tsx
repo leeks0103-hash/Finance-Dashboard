@@ -22,8 +22,8 @@ type TabId = AdminTabId;
 const TABS: { id: TabId; label: string; desc: string }[] = [
   { id: 'data', label: '데이터',        desc: '실적 파일 · PPT 추출 · 재무 불일치 · 맨아워 명단' },
   { id: 'view', label: '화면·접근',     desc: '공개 범위 · 로그인 요구 · 차트 색상' },
-  // 그래픽 탭(2026-12-16 요청) — 소유자(useIsOwner)에게만 보임. 진도율 차트 원가율 표시 방식(막대 위 수치 / 꺾은선)
-  { id: 'graphic', label: '그래픽', desc: '진도율 차트 원가율 표시 방식' },
+  // 그래픽 탭(2026-12-16 요청) — 소유자(useIsOwner)에게만 보임. 실적 탭 차트 보기 방식(진도율 원가율·원가분석·파트별 진행 현황)
+  { id: 'graphic', label: '그래픽', desc: '실적 탭 차트 보기 방식' },
   // 알림 탭(2026-11-05 요청) — 화면·접근과 시크릿 키 메일 사이. 상단 바 종의 [알림 설정]이 이 탭으로 엶(현황은 여기 없고 설정만, 2026-11-06)
   { id: 'alert', label: '알림', desc: '추출 확인 시각 · 빈도' },
   { id: 'mail', label: '시크릿 키 메일', desc: '임직원 로그인 키 발송' },
@@ -133,7 +133,7 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
               )}
 
               {tab === 'graphic' && isOwner && (
-                <Step title="그래픽" desc="실적 탭 진도율(월별 실적 추이) 차트의 원가율을 막대 위 수치로 볼지 꺾은선으로 볼지 — 이 브라우저에만 저장">
+                <Step title="그래픽" desc="실적 탭 차트 보기 방식 — 진도율 원가율(막대 위 수치/꺾은선) · 원가분석(막대/덤벨) · 파트별 매출 실적 진행 현황(막대/장미), 이 브라우저에만 저장">
                   <AdminGraphicSection />
                 </Step>
               )}
