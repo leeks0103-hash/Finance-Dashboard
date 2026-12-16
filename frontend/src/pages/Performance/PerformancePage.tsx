@@ -102,12 +102,13 @@ const PerformanceActualPage = () => {
       )}
 
       {/* KPI 카드 */}
-      <FadeInSection delay={0} tourId="perf-kpi" refreshing={vm.isSummaryFetching}>
+      {/* 팀·파트를 바꿀 때 섹션이 흐려졌다 돌아오는 효과(refreshing)는 뺌(2026-12-16 요청 — 막대 이동과 겹쳐 "움찔"해 보였음). 재조회 표시는 아래 RefreshSpinner가 맡음 */}
+      <FadeInSection delay={0} tourId="perf-kpi">
         <PerformanceKpiSection cards={vm.kpiCards} issue={vm.summaryIssue} onRetry={vm.refetchSummary} />
       </FadeInSection>
 
       {/* 차트 섹션 */}
-      <FadeInSection delay={100} tourId="perf-charts" refreshing={vm.isSummaryFetching}>
+      <FadeInSection delay={100} tourId="perf-charts">
         {/* 파트별 매출 진행 현황은 차트 영역의 한 칸으로(2026-10-23 요청 — 진도율(월별 실적 추이)와 한 줄). 예전엔 이 아래 따로 있던 섹션 */}
         <PerformanceChartSection
           achievement={vm.byPart.length > 0 ? {

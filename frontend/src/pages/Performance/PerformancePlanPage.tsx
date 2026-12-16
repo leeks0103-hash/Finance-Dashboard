@@ -45,7 +45,8 @@ const PerformancePlanPage = () => {
 
       {/* 카드 2줄(2026-12-07 요청) — 첫째 줄: 26 추정 / 27 계획, 둘째 줄: 27 추정 / 27 계획(27 추정은 아직 데이터 없음 → '-').
           줄마다 따로 드래그·순서 저장(같은 카드 id라 키를 나눔) */}
-      <FadeInSection delay={0} tourId="perf-kpi" refreshing={vm.isSummaryFetching}>
+      {/* 팀·파트를 바꿀 때 섹션이 흐려졌다 돌아오는 효과(refreshing)는 뺌(2026-12-16 요청 — 막대 이동과 겹쳐 "움찔"해 보였음). 재조회 표시는 아래 RefreshSpinner가 맡음 */}
+      <FadeInSection delay={0} tourId="perf-kpi">
         <div className={styles.kpiRows}>
           <PerformanceKpiSection cards={vm.kpiCards} orderKey={PLAN_KPI_ORDER_KEY} />
           {vm.kpiCards27.length > 0 && (
@@ -54,7 +55,7 @@ const PerformancePlanPage = () => {
         </div>
       </FadeInSection>
 
-      <FadeInSection delay={100} tourId="perf-charts" refreshing={vm.isSummaryFetching}>
+      <FadeInSection delay={100} tourId="perf-charts">
         <PerformancePlanChartSection chart={vm.chart} composition={vm.compositionView} />
       </FadeInSection>
 
