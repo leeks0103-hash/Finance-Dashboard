@@ -171,6 +171,55 @@ class TestFormatOverhaulsAreFollowed:
         assert st["ok"] and not st.get("new_columns")
 
 
+class TestFailureDiagnosis:
+    """실패했을 때 상태에 '어디서 막혔나·못 찾은 열 후보·검증 일치율·조치'가 남아 코드를 고치는 사람이 바로 이어받을 수 있다(2026-12-16)"""
+
+    def test_validation_failure_keeps_per_check_rates_and_next_steps(self, iso, monkeypatch):
+        _baseline(iso)
+        f = iso / "broken.xlsx"
+        _make_workbook(f)
+        monkeypatch.setattr(pa, "validate", lambda df, view="actual": [
+            {"name": "매출이익 = 연간 합계 − 직접원가", "rate": 31.5, "ok": False}, {"name": "파트 채워짐", "rate": 100.0, "ok": True}])
+        with pytest.raises(ValueError):
+            pa.prepare(str(f), None)
+        st = pa.read_status()
+        assert st["ok"] is False
+        assert [(c["name"], c["rate"], c["ok"]) for c in st["checks"]][0] == ("매출이익 = 연간 합계 − 직접원가", 31.5, False)
+        notes = "\n".join(st["changes"])
+        assert "막힌 단계: 계산식 검증 실패" in notes
+        assert "매출이익 = 연간 합계 − 직접원가 31.5%" in notes
+        assert "95%" in notes and "다시 시도" in notes
+
+    def test_overhaul_failure_says_where_it_stopped(self, iso):
+        _baseline(iso)
+        last = max(P._PERF_COL_MAP_OCT)
+        f = iso / "overhaul.xlsx"
+        _make_workbook(f, pos={i: last - i for i in range(last + 1)}, labels={i: f"완전히새로운{i * 7}" for i in range(last + 1)})
+        with pytest.raises(ValueError):
+            pa.prepare(str(f), None)
+        notes = "\n".join(pa.read_status()["changes"])
+        assert "막힌 단계:" in notes and "열 맞춤 기준:" in notes
+        assert "다시 시도" in notes
+
+    def test_missing_required_columns_list_reference_header_and_close_candidates(self):
+        ref_labels = ["프로젝트 / 프로젝트명", "합계 / 연간 추정", "관리비 / 관리비"]
+        ref_map = {0: "project_name", 1: "jun_check_total", 2: "cost_mgmt"}
+        new_labels = ["프로젝트 / 프로젝트명", "합계 / 연간 추정 (변경)", "판관비 / 총괄"]
+        ctx = {"lack": ["jun_check_total", "cost_mgmt"], "ref_labels": ref_labels, "ref_map": ref_map, "new_labels": new_labels,
+               "col_map": {0: "project_name"}, "ref_desc": "10월 집계"}
+        notes = pa.failure_notes(ctx, {"file": "새.xlsx", "sheet": "2026년 (11월 집계)"})
+        text = "\n".join(notes)
+        assert "막힌 단계: 필수 열 2개를 못 찾음" in text
+        assert "열 맞춤 기준: 10월 집계" in text
+        assert "못 찾은 열 jun_check_total: 기준 머리글 '합계 / 연간 추정' → 새 시트 후보 B열 '합계 / 연간 추정 (변경)'" in text
+        assert "못 찾은 열 cost_mgmt" in text and "check_perf_headers.py" in text
+        assert "기준에 없던 새 머리글: B열" in text   # 머리글 글자만 — 금액·이름 데이터 없음
+
+    def test_no_reference_sheet_is_reported(self):
+        notes = pa.failure_notes({"no_ref": True}, {"file": "새.xlsx", "sheet": "S"})
+        assert notes[0] == "막힌 단계: 열 맞출 기준 시트가 없음"
+
+
 class TestFindNewColumns:
     def test_only_headers_missing_from_the_reference_are_new(self):
         ref = ["A", "B", "C"]

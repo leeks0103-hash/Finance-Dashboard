@@ -348,6 +348,59 @@ def _save_learned_map(sheet: str, col_map: dict[int, str]) -> None:
     os.replace(tmp, path)
 
 
+# ── 실패 진단(2026-12-16) ──────────────────────────────────────
+_MAX_NOTE_FIELDS = 8     # 못 찾은 열 / 새 머리글 목록 최대 줄 수
+_CANDIDATE_CUTOFF = 0.4  # 못 찾은 열의 후보로 보여줄 머리글 유사도 하한
+
+
+def failure_notes(ctx: dict, st: dict, view: str = "actual") -> list[str]:
+    """실패했을 때 코드를 고치는 사람이 바로 쓸 정보 — 어디서 막혔나·못 찾은 열의 기준 머리글과 새 시트의 비슷한 후보·새로 생긴 머리글·조치.
+    머리글 글자만 다룸(금액·프로젝트명 없음). 관리자 상태 창의 '바뀐 점' 목록 끝에 붙음"""
+    lack = ctx.get("lack") or []
+    checks = ctx.get("checks") or []
+    bad = [c for c in checks if not c["ok"]]
+    if ctx.get("no_ref"):
+        stage = "열 맞출 기준 시트가 없음"
+    elif lack:
+        stage = f"필수 열 {len(lack)}개를 못 찾음"
+    elif bad:
+        stage = "계산식 검증 실패"
+    else:
+        stage = "파일·시트 읽기 실패(위 오류 메시지 참고)"
+    notes = [f"막힌 단계: {stage}"]
+    if ctx.get("ref_desc"):
+        notes.append(f"열 맞춤 기준: {ctx['ref_desc']}")
+
+    ref_labels, ref_map, new_labels = ctx.get("ref_labels"), ctx.get("ref_map"), ctx.get("new_labels")
+    used = set(ctx.get("col_map") or {})
+    if lack and ref_labels and ref_map and new_labels:
+        field_idx = {f: i for i, f in ref_map.items()}
+        free = [(j, lab) for j, lab in enumerate(new_labels) if lab and j not in used]
+        for f in lack[:_MAX_NOTE_FIELDS]:
+            i = field_idx.get(f)
+            ref_label = ref_labels[i] if i is not None and i < len(ref_labels) else ""
+            scored = sorted(((difflib.SequenceMatcher(None, _norm(ref_label), _norm(lab)).ratio(), j, lab) for j, lab in free),
+                            reverse=True)[:3] if ref_label else []
+            cands = [f"{_col(j)}열 '{lab}'({int(s * 100)}%)" for s, j, lab in scored if s >= _CANDIDATE_CUTOFF]
+            notes.append(f"못 찾은 열 {f}: 기준 머리글 '{ref_label or '(없음)'}' → 새 시트 후보 " + (", ".join(cands) if cands else "없음(비슷한 머리글 없음)"))
+        if len(lack) > _MAX_NOTE_FIELDS:
+            notes.append(f"못 찾은 열이 {len(lack) - _MAX_NOTE_FIELDS}개 더 있음")
+    if ref_labels and new_labels:
+        ref_set = {_norm(x) for x in ref_labels if x}
+        fresh = [f"{_col(j)}열 '{lab}'" for j, lab in enumerate(new_labels) if lab and _norm(lab) not in ref_set and j not in used]
+        if fresh:
+            notes.append("기준에 없던 새 머리글: " + ", ".join(fresh[:_MAX_NOTE_FIELDS]) + (f" 외 {len(fresh) - _MAX_NOTE_FIELDS}개" if len(fresh) > _MAX_NOTE_FIELDS else ""))
+    if bad:
+        notes.append(f"계산식 검증은 '{ctx.get('checks_src', '')}' 매핑 기준: " + ", ".join(f"{c['name']} {c['rate']}%" for c in bad))
+        notes.append("조치: 열이 밀렸거나 항목 정의(계산식)가 바뀐 경우 — 검증식 자체가 바뀐 개편이면 `validate`(perf_autoupdate.py)·열 맵을 사람이 고쳐야 함. 검증 기준(95%)은 느슨하게 바꾸지 말 것")
+    if lack or ctx.get("no_ref"):
+        sheet = st.get("sheet") or "<새 시트>"
+        notes.append(f'조치: python scripts/check_perf_headers.py "<기준 파일>" "<기준 시트>" --vs "data/{st.get("file", "<새 파일>")}" "{sheet}" '
+                     "로 머리글을 대조한 뒤 performance._PERF_COL_MAPS(2027 계획 보기는 _PERF_COL_MAP_PLAN27)에 맵을 추가")
+    notes.append("고친 뒤: 관리자 > 실적현황 파일 > '다시 시도'(코드를 바꿨다면 Flask 재시작)")
+    return notes
+
+
 # ── 준비(검증까지) ─────────────────────────────────────────────
 def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
     """새 파일 준비 — 성공하면 (df, sheet, year, month, status), 실패하면 ValueError(status는 기록됨).
@@ -357,6 +410,7 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
     import performance
     st = {"checked_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "file": os.path.basename(path),
           "ok": False, "changes": [], "checks": [], "summary": "", "error": ""}
+    ctx: dict = {}   # 실패했을 때 failure_notes가 쓸 진행 상황(기준 머리글·못 찾은 열·마지막 검증 결과)
     try:
         # 예전엔 여기서 보안(AIP) 암호화(OLE2) 파일을 거부했음 — 2026-11-02부터 Excel COM으로 읽음(shared.ComExcelFile).
         # 못 읽으면(Excel 없음·권한 없음 등) 아래 예외가 그대로 상태에 기록돼 직전 파일로 계속 표시
@@ -382,9 +436,11 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
         def _fail(msg: str) -> ValueError:
             return ValueError(f"기존 매핑 실패({heal}) → 자동 정렬도 실패: {msg}" if heal else msg)
 
-        def _read_check(cm: dict):
+        def _read_check(cm: dict, src: str):
+            ctx["checks"] = None   # 읽다가 실패하면 앞 시도의 검증 결과가 이번 것으로 보이지 않게
             df_, _s, year_, month_ = performance.read_perf_frame(path, sheet, cm, view=view)
             checks_ = validate(df_, view)
+            ctx["checks"], ctx["checks_src"] = checks_, src
             return df_, year_, month_, checks_, [c["name"] for c in checks_ if not c["ok"]]
 
         result = None
@@ -398,7 +454,7 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                     if snap:
                         new_cols = find_new_columns(snap["labels"], new_labels, col_map)
                 trial = {**col_map, **new_cols}
-                result = _read_check(trial)
+                result = _read_check(trial, "기존")
                 if result[4]:
                     raise ValueError("계산식 검증 실패: " + " / ".join(result[4]))
                 col_map = trial
@@ -440,9 +496,11 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                     ref_map, ref_labels = snap["map"], snap["labels"]
                     ref_desc = f"{snap['sheet']} · 저장된 머리글"
             if not ref_map:
+                ctx["no_ref"] = True
                 raise _fail(f"'{sheet}' 시트의 열을 맞출 기준 시트가 없습니다(아는 같은 종류 시트 없음)")
             if new_labels is None:
                 new_labels = header_labels(path, sheet)
+            ctx.update(ref_desc=ref_desc, ref_labels=ref_labels, ref_map=ref_map, new_labels=new_labels)
             col_map, changes, missing = align_map(ref_labels, ref_map, new_labels)
             method = f"자동 정렬{'(복구)' if heal else ''}(기준: {ref_desc})"
             st["changes"] = ([f"기존 열 매핑으로는 읽지 못해 머리글 대조로 다시 맞춤: {heal}"] if heal else []) + changes
@@ -456,12 +514,14 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
                 if still:
                     st["changes"].append("끝내 못 찾은 열(빈 칸으로 둠): " + ", ".join(still))
             lack = [f for f in REQUIRED_FIELDS if f not in col_map.values()]
+            ctx["col_map"] = dict(col_map)
             if lack:
+                ctx["lack"] = lack
                 raise _fail("필수 열을 못 찾음: " + ", ".join(lack))
             if view == "actual":
                 new_cols = find_new_columns(ref_labels, new_labels, col_map)
                 col_map.update(new_cols)
-            result = _read_check(col_map)
+            result = _read_check(col_map, "자동 정렬")
             if result[4]:
                 raise _fail("계산식 검증 실패: " + " / ".join(result[4]))
         st["method"] = method
@@ -495,6 +555,12 @@ def prepare(path: str, prev_good: "dict | None" = None, view: str = "actual"):
     except Exception as e:
         st["error"] = str(e)
         st["failed_mtime"] = os.path.getmtime(path) if os.path.exists(path) else None
+        try:   # 진단 정보는 덤 — 만들다 실패해도 원래 오류 기록을 막지 않음
+            if ctx.get("checks") and not st["checks"]:
+                st["checks"] = ctx["checks"]   # 검증이 실패한 항목별 일치율을 화면에 보이게(예전엔 버려졌음)
+            st["changes"] = list(st.get("changes") or []) + failure_notes(ctx, st, view)
+        except Exception:
+            logger.warning("실패 진단 정보 만들기 실패", exc_info=True)
         prev = read_status(view)
         for k in ("good", "serving", "serving_sheet"):   # 직전에 잘 되던 파일 정보는 유지
             if k in prev:
