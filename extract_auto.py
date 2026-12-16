@@ -111,11 +111,24 @@ def record_start(slot: str, now: datetime) -> None:
                                   "finished_at": None, "ok": None, "message": ""})
 
 
+MSG_HEAD = 150   # 길면 앞 이만큼 + 뒷부분을 남김
+
+
+def clip_message(message: str) -> str:
+    """결과 메시지를 MSG_MAX자로 줄임 — 앞(어느 대상이 돌았나)과 **끝**을 남김. 실패·중지 사유(`[kpi] 실패 exit …`·traceback)는
+    대상별 로그 뒤, 메시지 끝에 붙어서 앞부분만 자르면 정작 사유가 사라졌음(2026-12-16 KPI 추출이 끊긴 이유를 못 봄)"""
+    message = message or ""
+    if len(message) <= MSG_MAX:
+        return message
+    tail = MSG_MAX - MSG_HEAD - 3
+    return message[:MSG_HEAD] + "\n…\n" + message[-tail:]
+
+
 def record_result(ok: bool, message: str, now: "datetime | None" = None) -> None:
     now = now or datetime.now()
     with _lock:
         st = read_state()
-        st.update({"finished_at": now.strftime("%Y-%m-%d %H:%M:%S"), "ok": bool(ok), "message": (message or "")[:MSG_MAX]})
+        st.update({"finished_at": now.strftime("%Y-%m-%d %H:%M:%S"), "ok": bool(ok), "message": clip_message(message)})
         _write_json(_STATE_PATH, st)
 
 

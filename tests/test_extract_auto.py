@@ -35,6 +35,17 @@ def test_not_on_unselected_days():
     assert EA.due(datetime(2026, 12, 13, 12, 5), EA.read_state(), ON) is None   # 일요일
 
 
+def test_long_result_message_keeps_the_end_where_the_failure_reason_is():
+    """재무 로그가 길어도 뒤에 붙는 '[kpi] 실패 exit …'·중지 문구가 잘리지 않아야 한다(2026-12-16 사유를 못 봤음)"""
+    long_msg = "[finance] 완료\n" + ("로그 한 줄\n" * 400) + "[kpi] 실패\nexit 1\nTraceback ... PermissionError: 저장 실패"
+    EA.record_result(False, long_msg, MON_NOON)
+    saved = EA.read_state()["message"]
+    assert len(saved) <= EA.MSG_MAX
+    assert saved.startswith("[finance] 완료")          # 앞(어느 대상이 돌았나)도 남김
+    assert saved.endswith("PermissionError: 저장 실패")  # 끝(사유)도 남김
+    assert EA.clip_message("짧은 메시지") == "짧은 메시지"
+
+
 def test_a_slot_is_started_once_even_if_it_failed():
     EA.write_settings({"enabled": True})
     started = []

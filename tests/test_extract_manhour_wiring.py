@@ -33,6 +33,12 @@ def test_manhour_script_is_registered_and_exists():
     assert (app.Path(app.__file__).parent / "scripts" / "extract_manhour_ppt.py").exists()
 
 
+def test_script_stdout_is_forced_to_utf8_so_korean_log_is_not_garbled(monkeypatch):
+    """스크립트 stdout(cp949)을 서버가 utf-8로 읽어 한글이 깨졌음(2026-12-16) — 표준 입출력 인코딩을 맞춰 넘김. PYTHONUTF8은 open() 기본값까지 바꾸므로 안 씀"""
+    env = _env_for(monkeypatch, "finance", "incremental")
+    assert env["PYTHONIOENCODING"] == "utf-8"
+
+
 def test_manhour_failed_mode_uses_script_own_history_flag(monkeypatch):
     env = _env_for(monkeypatch, "manhour", "failed")
     assert env["EXTRACT_FAILED_ONLY"] == "1"

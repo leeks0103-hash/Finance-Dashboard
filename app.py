@@ -617,6 +617,9 @@ def _run_extract_script(name: str, mode: str, only_list: "str | None" = None) ->
     # FORCE_REPROCESS/RESET_OUTPUT_ON_START는 스크립트 전역 상수 기본값(False)을 env var로만
     # 덮어씀 — os.environ을 직접 건드리지 않고 이 subprocess에만 넘겨서 다른 요청에 영향 없음
     env = os.environ.copy()
+    # 스크립트 stdout이 cp949로 나가는데 아래에서 utf-8로 읽어 한글이 깨졌음(2026-12-16) — 표준 입출력만 utf-8로 맞춤
+    # (PYTHONUTF8은 스크립트의 open() 기본 인코딩까지 바꾸므로 쓰지 않음)
+    env["PYTHONIOENCODING"] = "utf-8"
     env["FORCE_REPROCESS"] = "1" if mode in ("force", "reset") else "0"
     env["RESET_OUTPUT_ON_START"] = "1" if mode == "reset" else "0"
     # mode=failed: 스크립트가 이 목록 파일에 적힌 경로만 처리(부분 실행 — 정리 단계 건너뜀)
@@ -898,6 +901,8 @@ def _start_auto_extract(on_started) -> bool:
                                         "finished_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
         with _extract_lock:
             ok, msg = bool(_extract_status.get("ok")), str(_extract_status.get("message") or "")
+        if not ok:   # 화면·기록 파일엔 줄여 저장되니 서버 로그에는 끝부분(실패·중지 사유)을 넉넉히 남김
+            logger.error("자동 추출 실패 — 메시지 끝부분:\n%s", msg[-2000:])
         extract_auto.record_result(ok, msg)
 
     threading.Thread(target=run, name="auto-extract", daemon=True).start()
