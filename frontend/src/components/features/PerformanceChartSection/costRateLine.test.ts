@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { costRateLinePlugin, monthlyCostRates, rateBand, rateY, type CostRateLineOpts } from './costRateLine';
+import {
+  costRateLinePlugin, monthlyCostRates, rateBand, rateY, rateScaleHooks, chartDataMax, plotHeightEstimate,
+  BAND_H, LABEL_PAD, MIN_BAND_H, type CostRateLineOpts, type RateChartLike,
+} from './costRateLine';
 
 describe('monthlyCostRates', () => {
   it('원가 ÷ 매출을 소수 첫째 자리로 — 막대 위 원가율(costRatePlugin)과 같은 값', () => {
@@ -44,7 +47,8 @@ describe('rateBand — 띠의 세로 범위', () => {
 });
 
 describe('costRateLinePlugin', () => {
-  const makeChart = (opts: Partial<CostRateLineOpts> | undefined, chartArea?: { left: number; right: number; top: number; bottom: number }) => {
+  const makeChart = (opts: Partial<CostRateLineOpts> | undefined, chartArea?: { left: number; right: number; top: number; bottom: number },
+    y?: { dataMax: number; pixelOfMax: number }) => {
     const calls = { fillText: [] as string[], stroke: 0, arc: 0, rect: 0 };
     const ctx = {
       save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), fill: vi.fn(), setLineDash: vi.fn(),
@@ -57,7 +61,9 @@ describe('costRateLinePlugin', () => {
     const chart = {
       ctx,
       options: { plugins: opts ? { costRateLine: { show: true, rates: [], future: [], color: '#0a0', lossColor: '#f00', mutedColor: '#888', pointFill: '#fff', ...opts } } : {} },
-      scales: { x: { getPixelForValue: (i: number) => 50 + i * 70 } },
+      scales: { x: { getPixelForValue: (i: number) => 50 + i * 70 }, ...(y ? { y: { getPixelForValue: () => y.pixelOfMax } } : {}) },
+      data: { datasets: y ? [{ data: [y.dataMax] }] : [] },
+      height: 400,
       chartArea,
     };
     return { chart, calls };
@@ -73,10 +79,10 @@ describe('costRateLinePlugin', () => {
     expect(none.calls.fillText).toEqual([]);
   });
 
-  it('캡션·월별 수치를 그리고, 점은 값이 있는 달마다 하나, 선은 이어진 구간마다 하나', () => {
+  it('월별 수치를 그리고(왼쪽 "원가율" 캡션은 없음), 점은 값이 있는 달마다 하나, 선은 이어진 구간마다 하나', () => {
     const { chart, calls } = makeChart({ rates: [56.6, 56.3, 57.4], future: [false, false, false] });
     run(chart);
-    expect(calls.fillText).toEqual(['원가율', '56.6%', '56.3%', '57.4%']);
+    expect(calls.fillText).toEqual(['56.6%', '56.3%', '57.4%']);
     expect(calls.arc).toBe(3);
     expect(calls.stroke).toBe(2 + 3);   // 선 2구간 + 점 테두리 3
   });
@@ -89,15 +95,91 @@ describe('costRateLinePlugin', () => {
     expect(calls.stroke).toBe(1 + 2);   // 선 1구간(2~3월) + 점 테두리 2 — 1월과 이어지는 구간 없음
   });
 
-  it('막대 영역 폭만큼 띠 바탕을 칠하고 아래를 선으로 닫음(chartArea가 있을 때만)', () => {
+  it('띠는 그래프 영역(chartArea) 안 맨 위쪽 BAND_H — 바탕을 칠하고 아래를 선으로 닫음(chartArea가 있을 때만)', () => {
     const area = { left: 40, right: 900, top: 60, bottom: 300 };
     const { chart, calls } = makeChart({ rates: [56.6, 56.3], future: [false, false] }, area);
     run(chart);
     expect(calls.rect).toBe(1);
-    expect(chart.ctx.fillRect).toHaveBeenCalledWith(40, 2, 860, 58);
+    expect(chart.ctx.fillRect).toHaveBeenCalledWith(40, 60, 860, BAND_H);   // 위쪽 여백(area.top 위)이 아니라 area.top부터
     expect(calls.stroke).toBe(1 + 1 + 2);   // 띠 아래 선 1 + 꺾은선 1구간 + 점 테두리 2
     const none = makeChart({ rates: [56.6, 56.3], future: [false, false] });
     run(none.chart);
     expect(none.calls.rect).toBe(0);
+  });
+
+  it('꺾은선 점은 모두 띠 안(area.top ~ area.top+띠 높이)에 찍히고 수치 글자도 띠 위로 안 나감', () => {
+    const area = { left: 40, right: 900, top: 60, bottom: 300 };
+    const { chart, chart: { ctx } } = makeChart({ rates: [40, 90, 65], future: [false, false, false] }, area);
+    const ys: number[] = [];
+    const textYs: number[] = [];
+    (ctx as unknown as { arc: unknown }).arc = vi.fn((_x: number, y: number) => { ys.push(y); });
+    (ctx as unknown as { fillText: unknown }).fillText = vi.fn((_t: string, _x: number, y: number) => { textYs.push(y); });
+    run(chart);
+    expect(ys).toHaveLength(3);
+    for (const y of ys) {
+      expect(y).toBeGreaterThanOrEqual(60 + 16);        // 점 위 수치 글자 자리
+      expect(y).toBeLessThanOrEqual(60 + BAND_H);
+    }
+    for (const y of textYs) expect(y).toBeGreaterThanOrEqual(60);
+  });
+
+  it('가장 높은 막대의 수치 글자까지 닿을 만큼 좁아지면 띠를 줄이고, 너무 좁으면 그리지 않음(겹치지 않음)', () => {
+    const area = { left: 40, right: 900, top: 60, bottom: 300 };
+    // 막대 꼭대기 y=150 → 수치 글자 위쪽은 150 − LABEL_PAD − 4 = 120 → 띠는 60~120 → BAND_H(56)에 들어감
+    const roomy = makeChart({ rates: [56.6, 56.3], future: [false, false] }, area, { dataMax: 30, pixelOfMax: 150 });
+    run(roomy.chart);
+    expect(roomy.chart.ctx.fillRect).toHaveBeenCalledWith(40, 60, 860, BAND_H);
+    // 막대 꼭대기 y=110 → 120−… = 110 − 26 − 4 − 60 = 20 < MIN_BAND_H → 안 그림
+    const tight = makeChart({ rates: [56.6, 56.3], future: [false, false] }, area, { dataMax: 30, pixelOfMax: 110 });
+    run(tight.chart);
+    expect(tight.calls.rect).toBe(0);
+    expect(tight.calls.fillText).toEqual([]);
+    // 막대 꼭대기 y=130 → 130 − 30 − 60 = 40 → 띠 높이 40(줄어듦)
+    const mid = makeChart({ rates: [56.6, 56.3], future: [false, false] }, area, { dataMax: 30, pixelOfMax: 130 });
+    run(mid.chart);
+    expect(mid.chart.ctx.fillRect).toHaveBeenCalledWith(40, 60, 860, 40);
+    expect(40).toBeGreaterThanOrEqual(MIN_BAND_H);
+  });
+});
+
+describe('rateScaleHooks — 띠 자리를 y축 범위 위쪽에 비움(막대·수치와 안 닿게)', () => {
+  const chartOf = (height: number, datasets: { data: unknown[]; hidden?: boolean }[], pad = { top: 6, bottom: 4 }): RateChartLike =>
+    ({ height, options: { layout: { padding: pad } }, data: { datasets } });
+
+  it('chartDataMax: 보이는 막대의 최댓값만(숨긴 데이터셋·null·NaN 제외)', () => {
+    const c = chartOf(400, [{ data: [10, 30, null] }, { data: [8, 99], hidden: true }, { data: [Number.NaN, 20] }]);
+    expect(chartDataMax(c)).toBe(30);
+    expect(chartDataMax(chartOf(400, []))).toBeNull();
+  });
+
+  it('afterDataLimits: 가장 높은 막대 위에 띠 + 수치 글자 자리가 항상 남도록 max를 키움 — 차트 높이가 달라도 같은 px 간격', () => {
+    for (const height of [300, 400, 520, 800]) {
+      const chart = chartOf(height, [{ data: [10, 30] }, { data: [8, 20] }]);
+      const scale = { min: 0, max: 34.5, chart };
+      rateScaleHooks.afterDataLimits(scale);
+      const h = plotHeightEstimate(chart);
+      const freeAboveMax = ((scale.max - 30) / (scale.max - scale.min)) * h;   // 가장 높은 막대 위 남는 높이(px)
+      expect(freeAboveMax).toBeGreaterThanOrEqual(BAND_H + LABEL_PAD);
+    }
+  });
+
+  it('afterDataLimits: 데이터가 없거나 전부 0 이하면 건드리지 않음', () => {
+    const scale = { min: 0, max: 5, chart: chartOf(400, [{ data: [] }]) };
+    rateScaleHooks.afterDataLimits(scale);
+    expect(scale.max).toBe(5);
+    const zero = { min: 0, max: 5, chart: chartOf(400, [{ data: [0, 0] }]) };
+    rateScaleHooks.afterDataLimits(zero);
+    expect(zero.max).toBe(5);
+  });
+
+  it('afterBuildTicks: 띠 구간의 눈금은 빼서 억 눈금이 % 값과 섞이지 않게', () => {
+    const chart = chartOf(400, [{ data: [30] }]);
+    const scale = { min: 0, max: 60, chart, ticks: [0, 10, 20, 30, 40, 50, 60].map(value => ({ value })) };
+    rateScaleHooks.afterBuildTicks(scale);
+    const h = plotHeightEstimate(chart);
+    const cut = 60 - ((BAND_H + 4) / h) * 60;
+    expect(scale.ticks.every(t => t.value <= cut)).toBe(true);
+    expect(scale.ticks.map(t => t.value)).toContain(0);
+    expect(scale.ticks.map(t => t.value)).not.toContain(60);
   });
 });

@@ -7,19 +7,83 @@ import { getDatalabelAlpha } from '@/utils/datalabelFade';
  * 왜: 막대 위에 따로 뜬 %가 어느 막대 값인지 흐릿했고, 막대 안·아래에 넣는 방식은 값이 비슷하거나 막대가 작으면 수치 자리가 애매했음.
  * 띠는 막대 크기와 무관한 자기 자리라 어떤 값에서도 겹치지 않고, 오르내림(추이)도 보임.
  *
+ * 2026-12-16: 띠가 차트 범위(chartArea) 밖(위쪽 여백)에 있던 것을 **차트 안(그래프 영역 맨 위쪽)**으로 옮김.
+ * 막대·막대 수치와 겹치지 않게 y축 범위를 위로 늘려(`rateScaleHooks.afterDataLimits`) 위쪽 BAND_H(px)를 띠 자리로 비우고(아래 "띠 자리 계산" 참고),
+ * 그 구간의 억 눈금·눈금선은 뺌(`afterBuildTicks`) — % 값이 억 눈금과 섞이지 않게. 레이아웃 여백(padding.top)은 안 늘림.
+ * 왼쪽 눈금 칸의 "원가율" 글자는 뺌(2026-12-16 요청 — 제목 옆 "% 원가율 = 원가 ÷ 매출" 안내가 있음).
+ *
  * ⚠️ 되돌리기: PerformanceChartSection.tsx의 `COST_RATE_STYLE`을 'floating'으로 — 예전 costRatePlugin 방식이 그대로 나옴(이 파일은 안 쓰임).
- * 이 플러그인은 데이터셋·축을 건드리지 않고 위쪽 여백(RATE_BAND_PAD_TOP)에 직접 그린다 — 막대 클릭·범례·확대 모달 표에 영향 없음.
+ * 이 플러그인은 데이터셋을 건드리지 않고 그래프 영역 위쪽에 직접 그린다 — 막대 클릭·범례·확대 모달 표에 영향 없음.
  */
 
-/** 위쪽 여백 높이(px) — 캡션·꺾은선·수치 글씨가 들어갈 띠. 이 값만큼 막대 영역이 줄어듦 */
-export const RATE_BAND_PAD_TOP = 60;
-/** 띠 안에서 꺾은선이 오르내리는 세로 구간(px, 캔버스 위에서부터) */
+/* ── 띠 자리 계산(2026-12-16: "원가율 구간이 막대그래프 + 수치에 안 닿게") ────────────────────────────
+ * 띠는 그래프 영역 맨 위쪽 BAND_H(px)이고, y축 범위를 키워 **가장 높은 막대 + 그 위 수치 글자(LABEL_PAD) + 여유(SAFETY)** 가 항상 띠 아래에 오게 함.
+ * 차트 높이에 비례하는 고정 %가 아니라 px로 계산 — 작은 카드·확대 모달 어디서나 같은 간격. 축 범위는 레이아웃 전(afterDataLimits)에 정해야 해서
+ * 그래프 영역 높이는 `차트 높이 − 위·아래 여백 − 아래 x축 높이(X_AXIS_H)`로 어림하고(오차는 SAFETY가 흡수),
+ * 그려질 때(플러그인)는 실제 픽셀로 한 번 더 확인해 띠가 막대 수치에 닿을 만큼 좁아지면 띠를 줄이거나(최소 MIN_BAND_H) 그리지 않음 — 겹치느니 안 그림 */
+export const BAND_H = 56;        // 띠 높이(px) — 꺾은선·수치 글씨가 들어감
+export const LABEL_PAD = 26;     // 막대 위 수치 글자가 차지하는 높이(px, 글자 13px + 막대와의 간격)
+const SAFETY = 10;               // 그래프 영역 높이 어림 오차·막대 수치와 띠 사이 여유(px)
+const X_AXIS_H = 34;             // 아래 x축(월 글자) 높이 어림(px)
+const MIN_PLOT_H = 120;
+export const MIN_BAND_H = 24;    // 이보다 좁아지면 띠를 안 그림
+/** 띠 안 꺾은선 구간의 위·아래 안쪽 여백(px) — 위는 점 위 수치 글씨 자리 */
+const BAND_PAD_TOP = 22;
+const BAND_PAD_BOTTOM = 8;
+/** rateY 기본 구간(px) — 테스트·단독 호출용. 플러그인은 그래프 영역 기준으로 직접 계산해 넘김 */
 const BAND_TOP = 26;
 const BAND_BOTTOM = 46;
 /** 띠의 최소 세로 폭(%p) — 값이 거의 같을 때 작은 차이가 요동처럼 과장되지 않게(예: 55.0~55.7%는 일자선 그대로) */
 const MIN_SPAN = 8;
 const FONT_FAMILY = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 const FUTURE_ALPHA = 0.45;
+
+/** 축 훅·플러그인이 같이 쓰는 최소한의 차트 모양 */
+export interface RateChartLike {
+  height: number;
+  options?: { layout?: { padding?: number | { top?: number; bottom?: number } } };
+  data: { datasets: { data: unknown[]; hidden?: boolean }[] };
+  isDatasetVisible?: (i: number) => boolean;
+}
+
+/** 보이는 막대의 최댓값(차트에 그려지는 값 — 축 최댓값 아님). 없으면 null */
+export const chartDataMax = (chart: RateChartLike): number | null => {
+  let max: number | null = null;
+  chart.data.datasets.forEach((ds, i) => {
+    if (ds.hidden || (chart.isDatasetVisible && !chart.isDatasetVisible(i))) return;
+    for (const v of ds.data) {
+      if (typeof v === 'number' && Number.isFinite(v) && (max == null || v > max)) max = v;
+    }
+  });
+  return max;
+};
+
+/** 그래프 영역 높이 어림(px) — 축 범위를 정하는 시점엔 레이아웃 전이라 실제값을 모름 */
+export const plotHeightEstimate = (chart: RateChartLike): number => {
+  const pad = chart.options?.layout?.padding;
+  const top = typeof pad === 'number' ? pad : (pad?.top ?? 0);
+  const bottom = typeof pad === 'number' ? pad : (pad?.bottom ?? 0);
+  return Math.max(MIN_PLOT_H, chart.height - top - bottom - X_AXIS_H);
+};
+
+/** y(값) 축 훅 — 값 축 범위를 위로 늘려 띠 자리를 비우고, 그 구간의 억 눈금·눈금선은 뺌(% 값이 억 눈금과 섞이지 않게).
+ *  Chart.js 스케일 옵션(scales.y)에 펼쳐 넣는다(afterDataLimits: 눈금 계산 전에 max 확장, afterBuildTicks: 눈금 정리).
+ *  기본 grace(15%)는 이 계산이 대신함 — 막대 수치 자리까지 px로 직접 잡으므로 */
+export const rateScaleHooks = {
+  afterDataLimits(scale: { min: number; max: number; chart: unknown }) {
+    const chart = scale.chart as RateChartLike;
+    const dm = chartDataMax(chart);
+    if (dm == null || dm <= scale.min) return;
+    const h = plotHeightEstimate(chart);
+    const usable = Math.max(h - (BAND_H + LABEL_PAD + SAFETY), h * 0.3);   // 막대(와 그 수치)에 돌아가는 높이
+    scale.max = scale.min + ((dm - scale.min) * h) / usable;
+  },
+  afterBuildTicks(scale: { min: number; max: number; chart: unknown; ticks: { value: number }[] }) {
+    const h = plotHeightEstimate(scale.chart as RateChartLike);
+    const cut = scale.max - ((BAND_H + 4) / h) * (scale.max - scale.min);
+    scale.ticks = scale.ticks.filter(t => t.value <= cut + 1e-9);
+  },
+};
 
 /** 월별 원가율(%, 소수 첫째 자리) — 원가 ÷ 매출. 매출이나 원가가 0 이하라 못 구하면 null(선이 끊기고 "–"로 표시).
  *  기존 막대 위 원가율(costRatePlugin)과 같은 값(차트에 보이는 억 단위 매출·원가로 계산)이라 방식을 바꿔도 숫자가 같음 */
@@ -74,36 +138,41 @@ export const costRateLinePlugin: Plugin<'bar'> = {
     const { ctx } = chart;
     const base = getDatalabelAlpha();   // "그래프 수치" 토글 페이드 — 수치 라벨과 같이 켜지고 꺼짐
     const xs = o.rates.map((_, i) => xScale.getPixelForValue(i));
-    const ys = o.rates.map(v => (v == null ? null : rateY(v, band)));
+    // 띠 = 그래프 영역(chartArea) 맨 위쪽 BAND_H(px). 실제 픽셀로 한 번 더 확인 — 가장 높은 막대의 수치 글자 위까지만 쓰고, 좁으면 줄이고, 너무 좁으면 안 그림
+    const area = chart.chartArea;
+    let bandH = area ? BAND_H : 0;
+    const yScale = chart.scales.y;
+    const dm = chartDataMax(chart as unknown as RateChartLike);
+    if (area && yScale && dm != null) {
+      bandH = Math.min(bandH, yScale.getPixelForValue(dm) - LABEL_PAD - 4 - area.top);
+    }
+    if (area && bandH < MIN_BAND_H) return;
+    const lineTop = area ? area.top + BAND_PAD_TOP : BAND_TOP;
+    const lineBottom = area ? Math.max(lineTop + 4, area.top + bandH - BAND_PAD_BOTTOM) : BAND_BOTTOM;
+    const ys = o.rates.map(v => (v == null ? null : rateY(v, band, lineTop, lineBottom)));
     const isFuture = (i: number) => Boolean(o.future[i]);
     const isLoss = (v: number) => v > 100;
-    const bandMid = (BAND_TOP + BAND_BOTTOM) / 2;
+    const bandMid = area ? area.top + bandH / 2 : (BAND_TOP + BAND_BOTTOM) / 2;
 
     ctx.save();
     ctx.textBaseline = 'middle';
 
-    // 띠 바탕 — 막대 영역(chartArea) 폭 그대로 위쪽 여백을 연한 청록으로 칠하고 아래를 얇은 선으로 닫아, 막대 그래프와 한 틀 안에 있는 것처럼 보이게(2026-11-16, 시안 A "그래프 안").
-    // 왼쪽 억 눈금(y축)은 이 띠 아래에서 끝나므로 % 값이 억 눈금과 섞이지 않음 — 캡션도 눈금 칸(왼쪽)에 둠
-    const area = chart.chartArea;
-    if (area && area.top > 4) {
+    // 띠 바탕 — 그래프 영역 위쪽을 연한 청록으로 칠하고 아래를 얇은 선으로 닫아 막대 구간과 구분(2026-12-16: 차트 범위 안으로).
+    // 이 구간의 억 눈금·눈금선은 rateScaleHooks가 뺐으므로 % 값이 억 눈금과 섞이지 않음
+    if (area) {
       ctx.globalAlpha = base * 0.08;
       ctx.fillStyle = o.color;
-      ctx.fillRect(area.left, 2, area.right - area.left, area.top - 2);
+      ctx.fillRect(area.left, area.top, area.right - area.left, bandH);
       ctx.globalAlpha = base * 0.35;
       ctx.strokeStyle = o.color;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(area.left, Math.round(area.top) - 0.5);
-      ctx.lineTo(area.right, Math.round(area.top) - 0.5);
+      ctx.moveTo(area.left, Math.round(area.top + bandH) - 0.5);
+      ctx.lineTo(area.right, Math.round(area.top + bandH) - 0.5);
       ctx.stroke();
     }
 
-    // 캡션 — 왼쪽 y축 자리
     ctx.globalAlpha = base;
-    ctx.font = `12px ${FONT_FAMILY}`;
-    ctx.fillStyle = o.mutedColor;
-    ctx.textAlign = 'left';
-    ctx.fillText('원가율', 2, bandMid);
 
     // 선 — 예정월로 가는 구간은 점선·연하게. 못 구한 달(null)에서는 끊김
     ctx.lineWidth = 2;

@@ -9,17 +9,21 @@ import FinMismatch from './FinMismatch';
 import AdminNotificationPanel from './AdminNotificationPanel';
 import SecretMailPanel from './SecretMailPanel';
 import ManhourPeoplePanel from './ManhourPeoplePanel';
+import AdminGraphicSection from './AdminGraphicSection';
+import { useIsOwner } from '@/hooks/useIsOwner';
 // 파트별 인원은 관리자 기능에서 뺌(2026-10-29 요청) — 실적 탭 "파트별 인원" 카드 오른쪽 끝의 [인원 입력]에서만(AdminQuickActions). 관리자만 고칠 수 있는 건 그대로
 // import PartHeadcountPanel from './PartHeadcountPanel';
 import styles from './AdminModal.module.css';
 
-export type AdminTabId = 'data' | 'view' | 'alert' | 'mail';
+export type AdminTabId = 'data' | 'view' | 'graphic' | 'alert' | 'mail';
 type TabId = AdminTabId;
 // | 'headcount'
 
 const TABS: { id: TabId; label: string; desc: string }[] = [
   { id: 'data', label: '데이터',        desc: '실적 파일 · PPT 추출 · 재무 불일치 · 맨아워 명단' },
   { id: 'view', label: '화면·접근',     desc: '공개 범위 · 로그인 요구 · 차트 색상' },
+  // 그래픽 탭(2026-12-16 요청) — 소유자(useIsOwner)에게만 보임. 진도율 차트 원가율 표시 방식(막대 위 수치 / 꺾은선)
+  { id: 'graphic', label: '그래픽', desc: '진도율 차트 원가율 표시 방식' },
   // 알림 탭(2026-11-05 요청) — 화면·접근과 시크릿 키 메일 사이. 상단 바 종의 [알림 설정]이 이 탭으로 엶(현황은 여기 없고 설정만, 2026-11-06)
   { id: 'alert', label: '알림', desc: '추출 확인 시각 · 빈도' },
   { id: 'mail', label: '시크릿 키 메일', desc: '임직원 로그인 키 발송' },
@@ -60,7 +64,9 @@ const Step = ({ no, title, desc, children }: StepProps) => (
  */
 const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; initialTab?: AdminTabId }) => {
   const extractJob = useExtractJob();
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const isOwner = useIsOwner();
+  const tabs = TABS.filter(t => t.id !== 'graphic' || isOwner);   // 그래픽 탭은 소유자만
+  const [tab, setTab] = useState<TabId>(initialTab === 'graphic' && !isOwner ? 'data' : initialTab);
 
   return (
     <ModalShell onClose={onClose} className={styles.panel}>
@@ -78,7 +84,7 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
 
           <div className={styles.main}>
             <nav className={styles.rail} aria-label="관리자 기능 구분">
-              {TABS.map(t => (
+              {tabs.map(t => (
                 <Button key={t.id} unstyled
                   className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
                   aria-current={tab === t.id ? 'true' : undefined}
@@ -124,6 +130,12 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
                     <AdminChartColorSection />
                   </Step>
                 </>
+              )}
+
+              {tab === 'graphic' && isOwner && (
+                <Step title="그래픽" desc="실적 탭 진도율(월별 실적 추이) 차트의 원가율을 막대 위 수치로 볼지 꺾은선으로 볼지 — 이 브라우저에만 저장">
+                  <AdminGraphicSection />
+                </Step>
               )}
 
               {tab === 'alert' && (

@@ -36,9 +36,9 @@ import type { ChartDataset, ChartOptions } from 'chart.js';
 import { stripPartPrefix, prefersReducedMotion, formatHeadcount } from '@/utils/format';
 import { getDatalabelAlpha } from '@/utils/datalabelFade';
 import { CHART_TUNING, tuningLabelFont, tuningBarSize, tuningTickFont, tightNegativeMin, px } from './chartTuning';   // 차트별 여백·굵기·글자 조절표(2026-10-27)
-// 꺾은선(시안 A) — 2026-11-16 롤백으로 주석 처리했던 것을 2026-12-15 소유자 전용 토글로 되살림(CostRateSwitch)
-import { costRateLinePlugin, monthlyCostRates, RATE_BAND_PAD_TOP } from './costRateLine';
-import CostRateSwitch, { useRateLine } from './CostRateSwitch';
+// 꺾은선(시안 A) — 2026-11-16 롤백으로 주석 처리했던 것을 2026-12-15 소유자 전용으로 되살림(2026-12-16부터 관리자 기능 > 그래픽 탭에서 고름)
+import { costRateLinePlugin, monthlyCostRates, rateScaleHooks } from './costRateLine';
+import { useRateLine } from '@/hooks/useRateLine';
 import { SORTABLE_TRANSITION } from '@/components/ui/sortableMotion';
 import styles from './PerformanceChartSection.module.css';
 
@@ -453,7 +453,7 @@ export const INLINE_COST_RATE = false;   // 2026-10-29: 둘째 줄 방식을 시
  *   'floating' — 예전 방식: 원가 막대 위에 따로 뜬 "(54.8%)"(costRatePlugin)
  * ⚠️ 되돌리려면 이 값만 'floating'으로(예전 코드는 그대로 남아 있음). 진도율 차트만 적용 — 2027 계획 월별 분배(PerformancePlanChartSection)는 예전 방식 그대로
  */
-/** @deprecated 2026-12-15 — 표시 방식은 이제 소유자 토글(ui.store costRateView, CostRateSwitch)로 고름. 이 값은 더 안 쓰며 예전 기록 때문에 남김 */
+/** @deprecated 2026-12-15 — 표시 방식은 이제 소유자가 관리자 기능 > 그래픽 탭(ui.store costRateView)에서 고름. 이 값은 더 안 쓰며 예전 기록 때문에 남김 */
 export const COST_RATE_STYLE = 'floating' as 'line' | 'floating';   // as 단언: 값을 대입하면 TS가 타입을 그 값 하나로 좁혀 `=== 'line'` 비교가 오류가 됨   // 2026-11-11: 'line'을 적용해 봤다가 "그래프 안에 있으면 좋겠는데 애매하다"며 롤백 → 2026-11-16 시안 A(띠 바탕·그래프 틀에 붙인 꺾은선, 대표님 "UI/UX가 매력적이면 막대 위 원가율 보존은 무시 가능")를 적용했다가 요청으로 다시 롤백 — 코드는 주석·플래그로 보관. 다시 쓰려면 'line' + 아래 두 곳(import·plugins 목록)의 costRateLinePlugin 주석 해제
 /** i번째 막대의 원가율 글자 "(54.8%)" — 매출(데이터셋 0) 대비 원가(데이터셋 1 + 보이는 공통원가 2), costRatePlugin과 같은 계산. 값이 없거나 매출·원가를 숨겼으면 null */
 export const costRateText = (chart: Chart, i: number): string | null => {
@@ -963,8 +963,8 @@ const PerformanceChartSection = ({ achievement }: { achievement?: AchievementCar
     // 세로 막대라 수치가 막대 '위'에 찍힘 — makeBarOptions 최소 여백의 right 58(가로 막대 수치용)은 여기선
     // 오른쪽만 텅 비게 해서 덮어씀. 막대도 기본(0.8×0.9)보다 굵게 해 양옆 빈 공간을 줄임(2026-10-20)
     // ★ 여백·막대 굵기·글자 크기·자간 값은 chartTuning.ts의 CHART_TUNING.monthly 에서 고친다(2026-10-27 이동)
-    // 꺾은선 방식(COST_RATE_STYLE 'line')이면 위쪽에 원가율 띠 자리(RATE_BAND_PAD_TOP)를 확보
-    layout: { padding: rateLine ? { ...CHART_TUNING.monthly.padding, top: RATE_BAND_PAD_TOP } : CHART_TUNING.monthly.padding },
+    // 꺾은선 방식이어도 여백은 그대로 — 원가율 띠는 그래프 영역 안 맨 위쪽에 그리고, 그 자리는 y축 범위를 늘려(rateScaleHooks) 비움(2026-12-16)
+    layout: { padding: CHART_TUNING.monthly.padding },
     datasets: tuningBarSize(CHART_TUNING.monthly),
     // 원가 막대 위 원가율 "(54.8%)"(costRatePlugin, 2026-10-21 요청) — 막대가 글자보다 좁으면 생략
     // 막대 위 수치(억·원가율)는 이 차트만 글자 1px 작게(14→13, 12→11) + 자간 좁게(tightLabelsPlugin) — 2026-10-23 요청
@@ -1011,7 +1011,7 @@ const PerformanceChartSection = ({ achievement }: { achievement?: AchievementCar
     },
     scales: {
       x: { ...scaleOverride.x, ticks: { ...scaleOverride.x.ticks, ...tuningTickFont(CHART_TUNING.monthly) } },
-      y: { ...scaleOverride.y, ticks: { ...scaleOverride.y.ticks, ...tuningTickFont(CHART_TUNING.monthly), callback: (v: string | number) => v + '억' } },
+      y: { ...scaleOverride.y, ...(rateLine ? rateScaleHooks : {}), ticks: { ...scaleOverride.y.ticks, ...tuningTickFont(CHART_TUNING.monthly), callback: (v: string | number) => v + '억' } },
     },
   }), [vm.monthly.options, vm.monthly.isFuture, monthlyRates, rateLine, scaleOverride, vm.showLabels, dark, palette.loss, labelColor, surfaceColor]);
 
@@ -1381,8 +1381,8 @@ const PerformanceChartSection = ({ achievement }: { achievement?: AchievementCar
             {/* 원가율의 뜻(2026-10-21) — 그래프 수치 켬일 때만. 꺾은선 보기에서도 기존 문구 그대로(2026-12-15 — 설명을 길게 바꿨더니 제목줄이 줄바꿈돼 누계 실적 글씨가 밀려서 원복) */}
             {vm.showLabels && <span className={styles.titleNote}><b className={styles.titleNotePct}>%</b>원가율 = 원가 ÷ 매출</span>}
           </ChartCard.Title>
-          {/* 막대 위 수치 ↔ 꺾은선 — 소유자에게만 토글이 보임(CostRateSwitch, 2026-12-15) */}
-          <ChartCard.Body><CostRateSwitch>{chartEl}</CostRateSwitch></ChartCard.Body>
+          {/* 막대 위 수치 ↔ 꺾은선은 관리자 기능 > 그래픽 탭(소유자 전용)에서 고름 — 메인 탭의 토글 칩은 2026-12-16에 뺌 */}
+          <ChartCard.Body>{chartEl}</ChartCard.Body>
         </ChartCard>
       );
     },
