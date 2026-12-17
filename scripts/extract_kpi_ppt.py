@@ -140,6 +140,31 @@ logger = setup_logger(_DATA_DIR)
 # =========================================
 # 공통 유틸
 # =========================================
+def save_progress(wb, excel_path) -> None:
+    """파일 하나 처리할 때마다 하는 중간 저장 — 결과 엑셀이 잠깐 잠겨 있어도(보안 에이전트 등) 추출을 죽이지 않음.
+    몇 번 다시 해 보고 안 되면 이번 중간 저장만 건너뜀(처리 이력은 다음 저장·마지막 저장 때 같이 들어감).
+    예전엔 PermissionError 한 번에 8분 치 추출이 통째로 사라졌음(2026-12-17)"""
+    try:
+        _shared.save_workbook_retry(wb, str(excel_path), attempts=4, delay=2.0, log=logger.warning)
+    except PermissionError as e:
+        logger.warning(f"[중간 저장 건너뜀] 결과 엑셀이 계속 잠겨 있음 — 추출은 계속합니다: {e}")
+
+
+def save_final(wb, excel_path) -> None:
+    """마지막 저장 — 데이터 행이 여기서 한꺼번에 들어가므로 못 쓰면 이번 추출 결과가 없어짐. 1분 가까이 다시 시도하고,
+    그래도 안 되면 같은 폴더의 '저장실패' 사본으로라도 남긴 뒤(결과를 잃지 않게) 오류로 끝냄"""
+    try:
+        _shared.save_workbook_retry(wb, str(excel_path), attempts=12, delay=5.0, log=logger.warning)
+    except PermissionError:
+        rescue = Path(str(excel_path)).with_name(f"{Path(str(excel_path)).stem}.저장실패_{datetime.now():%Y%m%d_%H%M%S}.xlsx")
+        try:
+            wb.save(str(rescue))
+            logger.error(f"[저장 실패] 결과 엑셀을 쓸 수 없어 이번 추출 결과를 따로 저장했습니다: {rescue}")
+        except Exception:  # noqa: BLE001
+            logger.exception("[저장 실패] 따로 저장도 못 했습니다 — 이번 추출 결과가 사라집니다")
+        raise
+
+
 def now_str() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -1394,7 +1419,7 @@ def main():
                     _f.write(str(ppt_path) + "\n")
                 logger.info(f"[retry 대상 기록] {ppt_path.name}")
 
-        wb.save(excel_path)
+        save_progress(wb, excel_path)
 
     if REPLACE_FILE_ROWS and replaced_files:
         rows_to_delete = [
@@ -1418,7 +1443,7 @@ def main():
 
     update_summary_sheet(summary_ws, data_ws)
 
-    wb.save(excel_path)
+    save_final(wb, excel_path)
 
     # retry 모드: 최종 실패 파일 목록 다시 저장(대시보드 지정 목록 실행은 AIP 목록을 안 건드림)
     if RETRY_MODE and not ONLY_LIST:

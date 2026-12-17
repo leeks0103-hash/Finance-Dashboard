@@ -492,6 +492,28 @@ def save_workbook_atomic(wb, path: str) -> None:
         wb.save(path)
 
 
+def save_workbook_retry(wb, path: str, attempts: int = 8, delay: float = 3.0, log=None) -> None:
+    """결과 엑셀 저장 — 일시적으로 파일이 잠겨 있으면(보안 에이전트·다른 프로그램이 방금 저장한 파일을 잠깐 잡는 경우 등)
+    `PermissionError`가 나는데, 예전엔 그 한 번에 추출 전체가 죽어 몇 분 치 결과가 사라졌음(2026-12-17 KPI 자동 추출).
+    delay초 간격으로 attempts번 다시 시도하고, 끝내 못 쓰면 마지막 PermissionError를 그대로 올림.
+    (PermissionError만 재시도 — 디스크 가득·경로 오류 같은 다른 오류는 바로 올림. 쓰기 전에 열기가 막히므로 파일이 반쪽으로 남지 않음)"""
+    last: "PermissionError | None" = None
+    for i in range(1, attempts + 1):
+        try:
+            wb.save(path)
+            if i > 1 and log:
+                log(f"[저장] {i}번째 시도에서 저장됨: {os.path.basename(path)}")
+            return
+        except PermissionError as e:
+            last = e
+            if log:
+                log(f"[저장 재시도] {os.path.basename(path)}을(를) 쓸 수 없음({i}/{attempts}) — 다른 프로그램이 잡고 있는 듯, {delay:g}초 뒤 다시: {e}")
+            if i < attempts:
+                time.sleep(delay)
+    assert last is not None
+    raise last
+
+
 def backup_output_file(path: str, keep: int = 5, tag: str = "") -> "str | None":
     """추출 결과 엑셀을 data/backup/에 시각을 붙여 복사(최근 keep개만 남김). 실패해도 추출은 계속(None).
     예전엔 결과 엑셀이 보안 암호화(AIP)로 읽히지 않으면 스크립트가 '손상'으로 보고 지우고 새로 만들어

@@ -14,7 +14,7 @@ import sys as _sys_boot, os as _os_boot
 _sys_boot.path.insert(0, _os_boot.path.dirname(_os_boot.path.dirname(_os_boot.path.abspath(__file__))))
 import paths as _paths
 import shared
-from shared import strip_stage_suffix as _shared_strip_stage_suffix, local_copy_if_drm, save_workbook_atomic
+from shared import strip_stage_suffix as _shared_strip_stage_suffix, local_copy_if_drm, save_workbook_atomic, save_workbook_retry
 
 load_dotenv()  # .env 파일이 있으면 환경변수로 로드 (없으면 무시)
 
@@ -1187,7 +1187,8 @@ def main():
 
         apply_number_formats(data_ws)
         apply_sheet_layout(data_ws)
-        wb.save(TARGET_EXCEL)
+        # 결과 엑셀이 잠깐 잠겨 있으면(보안 에이전트 등) 몇 번 다시 시도 — 한 번에 죽으면 이번 추출 결과가 사라짐(2026-12-17 KPI에서 발생)
+        save_workbook_retry(wb, TARGET_EXCEL, attempts=12, delay=5.0, log=log)
 
         log("[완료]")
         log(f"- 전체 파일 수: {total_files}")
