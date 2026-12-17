@@ -193,6 +193,14 @@ return <KpiCard value={vm.revenue} />;
   설치 프로그램이 끝나며 대시보드를 `/?opentool=1`로 열어 표시(`useOpenToolMarker`), 다른 브라우저는 안내 창의 "이미 설치했어요". ⚙ 메뉴 > "파일 열기 도구"가 설치 입구
 - `tools/HmcOpen/*.ps1`은 **UTF-8 BOM** 필수(없으면 Windows PowerShell 5.1이 한글을 깨뜨림 — `tests/test_open_tool.py`가 확인). 스크립트 고치면 사용자는 zip을 다시 받아 설치해야 반영
 
+### 데이터 이상 안내 메일 — `anomaly_mail.py` (2026-12-16)
+- 관리자 기능 > 메일 탭(시크릿 키 메일 아래 '데이터 이상 안내 메일'): 빨간 "!"(재무↔KPI 프로젝트코드 불일치)에 걸린 보고서의 담당자에게 확인 요청 메일을 Outlook으로(`secret_mail.send_mail`, 서버 PC 기본 계정). **자동 발송 없음** — 담당자별 카드에서 미리보기 → 관리자가 [보내기](한 통씩, 체크해서 한꺼번에도 한 통씩 순서대로). 유형을 늘릴 땐 `TEMPLATES`에 템플릿 + 대상 추출 함수 하나씩
+- **담당자는 추천일 뿐**: 지난번 그 파일로 보낸 사람 > 실적 엑셀 `manager`(프로젝트 담당 — 보고서 작성자와 다를 수 있음, 2026-12-16 실측: 3건 중 1건이 직접 보낸 사람과 달랐음). 화면에서 카드마다 바꿀 수 있고, 못 정하면 직접 지정해야 보낼 수 있음
+- **문구는 자리(`{받는사람}`·`{보낸사람}`)를 `str.replace`로 채움**(시크릿 키 메일의 `{url}{emp}{key}`와 같은 방식, `CODE_MISMATCH_TEXT` 한 곳). **받는 사람·보낸 사람은 필수** — 비면 보내기·미리보기 모두 거절(서버 400, 화면은 버튼 비활성). 보낸 사람은 로그인한 관리자 이름이 기본(본인일 수도 책임님일 수도 — `.env`에 이름이 없으면 명단 엑셀의 사번→이름, 사번을 이름으로 쓰지 않음)이고 화면 칸에서 고칠 수 있음
+- **호칭**(2026-12-17): 명단에 직급이 없어(열: 사용자명·사원번호·EMAIL·시크릿키) 카드마다 관리자가 적음(매니저님·책임님 …, 한글·영문 10자 이하). 첫 줄 = `{받는사람}` = 이름 + 호칭(`박소민 매니저님,`), 비우면 `박소민님,`. 보낼 때 파일별 기록에 남아 다음 기본값
+- **수신 주소는 요청에서 안 받음** — 이름만 받아 주소는 서버가 찾음: **명단 엑셀(`사용자명`·`EMAIL`)에 있으면 그 메일, 없으면 Outlook 주소록에서 이름으로**(`lookup_outlook` — 한 명으로 정해질 때만 `Resolved`, 없거나 동명이인이면 400이라 아무에게나 안 감. 명단 밖 담당자에게도 보내야 한다는 요청, 2026-12-17). 주소를 직접 입력하는 칸은 없음(주소 모양을 이름 자리에 적으면 거절). 미리보기에 찾은 주소와 출처(명단/Outlook 주소록)가 보임 — 보내기 전에 확인. 서버가 발송 직전에 이상을 다시 계산하고, 같은 이상 내용으로 이미 보냈으면(`data/anomaly_mail_sent.json`의 `sig`) `resend` 없이는 거절. 첫 실검증·서식 확인은 "임시보관함에만 저장(시험)"(`draft`)로
+- `app.py`가 이상 목록 함수를 `anomaly_mail.configure(...)`로 넘겨줌 — 서버가 `python app.py`(`__main__`)로 떠서 `import app`을 하면 app이 두 번 로드됨. 코드 바꾸면 Flask 재시작
+
 ### 공통
 - 코드(.py) 바꾸면 **Flask 재시작** 필요(`python dashboard_manager.py --start`). `/api/*/reload`는 엑셀만 다시 읽음
 - `data/`의 xlsx·json(학습 맵·상태·공개 범위·업데이트 메모)은 git 제외. 비밀번호·`.env`는 절대 커밋 금지
@@ -212,6 +220,7 @@ dashboard/
 ├── paths.py                  # 데이터 경로(실적 파일 고르기 perf_excel_candidates)
 ├── extract_alerts.py         # 관리자 알림 종 — 추출 현황(안 읽음·열기 실패·원본 수정됨)을 관리자가 정한 일정(요일·정해진 시각 또는 간격, 기본 매일 08:00 한 번, 관리자 기능 > 알림 탭)에 세어 data/extract_alerts.json에 저장(서버 시작 시 스케줄러, /api/notifications)
 ├── auth.py / shared.py / downloads.py / ai_insight.py
+├── secret_mail.py / anomaly_mail.py  # Outlook 메일 — 시크릿 키 발송 / 데이터 이상 안내 메일(공용 발송 send_mail)
 ├── tools/HmcOpen/            # 접속자 PC에 설치하는 "파일 열기 도구"(hmcopen:// 핸들러) — 서버가 zip으로 내려줌(/api/open-tool/download)
 ├── scripts/                  # 추출 스크립트, check_perf_headers.py, fill_user_accounts.py
 ├── data/                     # 엑셀·상태 json (git 제외) — 경영실적 히스토리/ 에 지난 실적 파일

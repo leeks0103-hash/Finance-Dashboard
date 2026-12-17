@@ -8,6 +8,7 @@ import PerfUpdatePanel from './PerfUpdatePanel';
 import FinMismatch from './FinMismatch';
 import AdminNotificationPanel from './AdminNotificationPanel';
 import SecretMailPanel from './SecretMailPanel';
+import AnomalyMailPanel from './AnomalyMailPanel';
 import ManhourPeoplePanel from './ManhourPeoplePanel';
 import AdminGraphicSection from './AdminGraphicSection';
 import { useIsOwner } from '@/hooks/useIsOwner';
@@ -26,7 +27,8 @@ const TABS: { id: TabId; label: string; desc: string }[] = [
   { id: 'graphic', label: '그래픽', desc: '실적 탭 차트 보기 방식' },
   // 알림 탭(2026-11-05 요청) — 화면·접근과 시크릿 키 메일 사이. 상단 바 종의 [알림 설정]이 이 탭으로 엶(현황은 여기 없고 설정만, 2026-11-06)
   { id: 'alert', label: '알림', desc: '추출 확인 시각 · 빈도' },
-  { id: 'mail', label: '시크릿 키 메일', desc: '임직원 로그인 키 발송' },
+  // 메일 탭 = 시크릿 키 메일 + 데이터 이상 안내 메일(2026-12-16 요청 — 둘 다 Outlook으로 사람에게 보내는 메일이라 한 탭에)
+  { id: 'mail', label: '메일', desc: '시크릿 키 · 데이터 이상 안내' },
   // { id: 'headcount', label: '파트별 인원', desc: '인당 매출·손익·관리비 계산용' },
 ];
 
@@ -58,7 +60,7 @@ const Step = ({ no, title, desc, children }: StepProps) => (
  *  · 데이터 — 실적현황 파일 → PPT 추출 → 재무 불일치(한 흐름이라 세트로, 위에서 아래로)
  *  · 화면·접근 — 공개 범위·로그인 요구·AI 인사이트 + 차트 색상
  *  · 알림 — 추출 현황 확인 시각·빈도(상단 바 종 아이콘, 2026-11-05)
- *  · 시크릿 키 메일
+ *  · 메일 — 시크릿 키 메일 + 데이터 이상 안내 메일(2026-12-16)
  * 여는 곳은 상단 바 관리자 아이콘(Navbar, 관리자에게만 보임) — 서버 관리자 API는 따로 403.
  * 훅은 여기서 하나 만들어 PPT 추출에 넘김(진행 상태·인증을 탭 표시와 맞추려고)
  */
@@ -145,9 +147,14 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
               )}
 
               {tab === 'mail' && (
-                <Step title="시크릿 키 메일" desc="임직원에게 로그인 시크릿 키를 Outlook으로 한 사람씩 발송">
-                  <SecretMailPanel inline />
-                </Step>
+                <>
+                  <Step no={1} title="시크릿 키 메일" desc="임직원에게 로그인 시크릿 키를 Outlook으로 한 사람씩 발송">
+                    <SecretMailPanel inline />
+                  </Step>
+                  <Step no={2} title="데이터 이상 안내 메일" desc="재무 표와 KPI 표의 프로젝트 코드가 다른 보고서의 담당자에게 확인 요청 메일을 Outlook으로 한 명씩 발송">
+                    <AnomalyMailPanel />
+                  </Step>
+                </>
               )}
 
               {/* {tab === 'headcount' && (

@@ -1,0 +1,30 @@
+/* 데이터 이상 안내 메일 미리보기 — Outlook 메일 머리 + 본문(iframe) */
+.mail {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.head {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 14px 20px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+.head dt { color: var(--text-sub); font-weight: 600; }
+.head dd { margin: 0; min-width: 0; word-break: break-all; }
+.subject { font-weight: 700; }
+/* 메일 본문은 늘 흰 바탕 — 야간 테마에서도 Outlook에서 받는 모습과 같게 */
+.body {
+  display: block;
+  width: 100%;
+  height: 340px;
+  border: 0;
+  background: #fff;
+}
+.none { color: var(--text-muted); font-size: 0.78rem; }

@@ -22,6 +22,7 @@ from downloads import download_bp
 from ai_insight import ai_bp
 from extract_requests import request_bp
 from secret_mail import secret_mail_bp
+from anomaly_mail import anomaly_mail_bp
 from manhour import manhour_bp
 from auth import (
     is_admin, current_admin, current_user, login as admin_login, login_required_for_api,
@@ -58,6 +59,7 @@ app.register_blueprint(download_bp)
 app.register_blueprint(ai_bp)
 app.register_blueprint(request_bp)
 app.register_blueprint(secret_mail_bp)
+app.register_blueprint(anomaly_mail_bp)
 app.register_blueprint(manhour_bp)
 
 
@@ -1147,6 +1149,12 @@ def api_extract_open_file():
     body, status = open_source_file(path, check_only=bool(data.get("check")), folder=bool(data.get("folder")),
                                         opener=current_opener(request))
     return jsonify(body), status
+
+
+# 데이터 이상 안내 메일(anomaly_mail.py)이 쓰는 이상 목록 함수 — `python app.py`로 뜨면 모듈 이름이 __main__이라 거기서 import app을 못 씀
+import anomaly_mail  # noqa: E402
+anomaly_mail.configure(collect_health=_collect_health, issue_map=_issue_map, apply_exceptions=_apply_health_exceptions,
+                       valid_acks=_valid_health_acks, signature=_signature)
 
 
 if __name__ == "__main__":

@@ -107,6 +107,32 @@ def read_roster(path: str) -> list[dict]:
     return out
 
 
+def read_contacts(path: str) -> list[dict]:
+    """[{name, mail}] — 이름·메일 열만 읽음(데이터 이상 안내 메일의 수신자 조회용, 2026-12-16).
+    read_roster와 달리 시크릿키 열은 읽지도 않고(키가 비어도 오류 아님), 메일이 비었거나 형식이 이상한 행은 건너뜀.
+    같은 이름이 둘 이상이면 호출하는 쪽이 모호로 처리(여기선 그대로 둘 다 돌려줌)."""
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        rows = list(wb.worksheets[0].iter_rows(values_only=True))
+    finally:
+        wb.close()
+    if not rows:
+        return []
+    head = [_cell(h) for h in rows[0]]
+
+    def col(*names):
+        return next((head.index(n) for n in names if n in head), None)
+    i_name, i_mail = col("이름", "사용자명"), col("EMAIL", "이메일", "메일")
+    if i_name is None or i_mail is None:
+        raise RosterError(f"머리글에 사용자명·EMAIL 열이 있어야 합니다. 지금 머리글: {head}")
+    out = []
+    for r in rows[1:]:
+        name, mail = _cell(r[i_name]), _cell(r[i_mail])
+        if name and _EMAIL_RE.match(mail):
+            out.append({"name": name, "mail": mail})
+    return out
+
+
 def env_accounts(key: str) -> dict[str, str]:
     """.env KEY="사번:비밀번호[:이름],…" → {사번: 비밀번호}"""
     try:
@@ -218,21 +244,32 @@ def build_message(person: dict, key: "str | None" = None) -> dict:
     }
 
 
-def send_one(outlook, person: dict, account=None, draft: bool = False) -> None:
-    """한 사람에게 한 통 — 받는 사람 본인만, 참조·숨은참조 비움(build_message 그대로)"""
-    msg = build_message(person)
+def send_mail(outlook, *, to: str, subject: str, body: str, html_body: "str | None" = None,
+              cc: str = "", bcc: str = "", account=None, draft: bool = False) -> None:
+    """한 통 — 문구와 무관한 공용 발송(시크릿 키 메일·데이터 이상 안내 메일이 같이 씀).
+    html_body를 주면 표 같은 서식이 있는 HTML로, 없으면 평문(body). draft면 보내지 않고 임시보관함에만 저장"""
     m = outlook.CreateItem(0)   # olMailItem
-    m.To = msg["to"]
-    m.CC = msg["cc"]
-    m.BCC = msg["bcc"]
-    m.Subject = msg["subject"]
-    m.Body = msg["body"]
+    m.To = to
+    m.CC = cc
+    m.BCC = bcc
+    m.Subject = subject
+    if html_body is not None:
+        m.HTMLBody = html_body
+    else:
+        m.Body = body
     if account is not None:
         m.SendUsingAccount = account
     if draft:
         m.Save()    # 임시보관함
     else:
         m.Send()
+
+
+def send_one(outlook, person: dict, account=None, draft: bool = False) -> None:
+    """한 사람에게 한 통 — 받는 사람 본인만, 참조·숨은참조 비움(build_message 그대로)"""
+    msg = build_message(person)
+    send_mail(outlook, to=msg["to"], subject=msg["subject"], body=msg["body"],
+              cc=msg["cc"], bcc=msg["bcc"], account=account, draft=draft)
 
 
 # ── 화면용 API(관리자) ───────────────────────────────────────

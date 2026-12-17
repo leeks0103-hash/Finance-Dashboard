@@ -1,0 +1,126 @@
+/* 관리자 기능 > 데이터 이상 안내 메일 — 시크릿 키 메일 패널과 같은 톤 */
+.body { display: flex; flex-direction: column; gap: 10px; }
+.muted { font-size: 0.7rem; color: var(--text-muted); font-weight: 400; }
+.error { font-size: 0.72rem; color: var(--danger); }
+.warn { font-size: 0.72rem; font-weight: 600; color: var(--warn); }
+
+.info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-primary);
+}
+.info dt { color: var(--text-sub); font-weight: 600; }
+.info dd { margin: 0; min-width: 0; word-break: break-all; }
+
+.progress, .result, .resultBad {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.74rem;
+  color: var(--text-primary);
+}
+.resultBad { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); color: var(--danger); }
+.resultHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bar { height: 6px; background: var(--bg-header); border-radius: 999px; overflow: hidden; }
+.barFill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
+
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.draft { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-sub); cursor: pointer; }
+
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.ownerBox { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ownerLabel { display: inline-flex; align-items: center; gap: 8px; font-size: 0.72rem; font-weight: 600; color: var(--text-sub); }
+.ownerMail { font-size: 0.72rem; color: var(--text-sub); word-break: break-all; }
+.note { font-size: 0.68rem; color: var(--text-muted); }
+.cardActions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.files { list-style: none; margin: 0; padding: 0; }
+.file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 0.74rem;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.files li:last-child .file { border-bottom: none; }
+.file:hover { background: var(--bg-subtle); }
+.fileName { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code { color: var(--text-sub); font-variant-numeric: tabular-nums; word-break: break-all; }
+.code em { font-style: normal; font-weight: 600; margin-right: 4px; color: var(--text-muted); }
+.tags { display: flex; gap: 4px; justify-content: flex-end; }
+.tag {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--bg-header);
+  color: var(--text-sub);
+}
+.tagSent { background: var(--accent-bg); color: var(--accent); }
+
+/* 필수 입력 표시 · 보낸 사람 입력칸 · 메일 서두(줄바꿈 그대로) */
+.req { color: var(--danger); font-weight: 700; }
+.senderInput {
+  width: 160px;
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.senderInput:focus { outline: none; border-color: var(--accent); }
+.senderInvalid { border-color: var(--danger); }
+.intro { white-space: pre-line; color: var(--text-sub); }
+
+/* 받는 사람 입력칸(직접 적기) · 추천 이름 버튼 */
+.ownerInput {
+  width: 150px;
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.ownerInput:focus { outline: none; border-color: var(--accent); }
+.suggest { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.titleInput {
+  width: 84px;
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.titleInput:focus { outline: none; border-color: var(--accent); }
