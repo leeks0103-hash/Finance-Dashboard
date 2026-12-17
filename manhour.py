@@ -167,9 +167,40 @@ def _year_of(v) -> str:
 # =========================================
 # 소스 읽기 (테스트가 바꿔 끼우는 지점)
 # =========================================
+_empty_check: dict = {}   # (경로, 수정 시각) → 취합 시트가 비었는지 — demo_active가 자주 불려서 엑셀을 매번 열지 않게
+
+
+def _real_file_is_empty() -> bool:
+    """실제 맨아워 추출 파일의 '취합' 시트에 데이터 행이 하나도 없음이 확인될 때만 True(못 열면 False — 비었는지 모르면 시험 데이터로 바꾸지 않음).
+    openpyxl로 직접 열어 보는 가벼운 검사 — AIP 암호화로 못 열 때 Excel COM을 띄우지 않음"""
+    try:
+        key = (str(EXCEL_PATH), os.path.getmtime(EXCEL_PATH))
+    except OSError:
+        return False
+    if key in _empty_check:
+        return _empty_check[key]
+    empty = False
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(EXCEL_PATH, read_only=True)
+        try:
+            empty = not any(r and r[0] for r in wb["취합"].iter_rows(min_row=2, values_only=True))
+        finally:
+            wb.close()
+    except Exception:  # noqa: BLE001 — 시트가 없거나 암호화·손상 — 비었다고 단정하지 않음
+        empty = False
+    _empty_check.clear()
+    _empty_check[key] = empty
+    return empty
+
+
 def demo_active() -> bool:
-    """실제 맨아워 추출 파일이 없고 시험 데이터가 있으면 True — 화면에 '시험 데이터' 표시."""
-    return not os.path.exists(EXCEL_PATH) and (DEMO_DIR / DEMO_MANHOUR_NAME).exists()
+    """시험 데이터가 있고, 실제 맨아워 추출 파일이 없거나 있어도 취합이 비어 있으면 True — 화면에 '시험 데이터' 표시.
+    (2026-12-17: 실제 추출을 한 번 돌리면 PPT에 맨아워 슬라이드가 아직 없어 0행인 파일이 생기는데, 그것만으로 시험 데이터가 꺼져 화면이 비었음.
+    실제 데이터가 한 행이라도 들어오면 자동으로 실제 데이터로 바뀜)"""
+    if not (DEMO_DIR / DEMO_MANHOUR_NAME).exists():
+        return False
+    return not os.path.exists(EXCEL_PATH) or _real_file_is_empty()
 
 
 def _source_path() -> str:

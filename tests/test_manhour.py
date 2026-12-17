@@ -763,6 +763,24 @@ def test_demo_data_is_used_only_when_real_file_is_missing(monkeypatch, tmp_path)
     assert not mh.demo_active()
 
 
+def test_demo_data_stays_on_while_the_real_file_has_no_rows_and_yields_once_it_has(monkeypatch, tmp_path):
+    """2026-12-17: 추출을 돌렸는데 PPT에 맨아워 슬라이드가 아직 없어 0행인 실제 파일이 생기면 시험 데이터가 꺼져 화면이 비었음"""
+    demo = tmp_path / "demo"
+    _write_demo(demo)
+    monkeypatch.setattr(mh, "DEMO_DIR", demo)
+    real = tmp_path / "real.xlsx"
+    monkeypatch.setattr(mh, "EXCEL_PATH", str(real))
+    pd.DataFrame([], columns=mh._MH_COLS).to_excel(real, sheet_name="취합", index=False)   # 머리글만 있는 빈 취합
+    assert mh.demo_active()
+    pd.DataFrame([row("H1", "가", 1, 100)], columns=mh._MH_COLS).to_excel(real, sheet_name="취합", index=False)
+    import os as _os
+    _os.utime(real, (_os.path.getmtime(real) + 5, _os.path.getmtime(real) + 5))             # 수정 시각이 바뀐 새 파일
+    assert not mh.demo_active()                                                              # 실제 데이터가 한 행이라도 있으면 실제 데이터
+    # 시험 데이터가 없으면 비어 있어도 켜지지 않음, 못 읽는 파일은 비었다고 단정하지 않음
+    monkeypatch.setattr(mh, "DEMO_DIR", tmp_path / "nothing")
+    assert not mh.demo_active()
+
+
 def test_demo_flag_reaches_the_api(client, monkeypatch, tmp_path):
     demo = tmp_path / "demo"
     _write_demo(demo)
