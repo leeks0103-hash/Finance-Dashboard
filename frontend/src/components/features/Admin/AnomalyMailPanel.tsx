@@ -1,4 +1,5 @@
-import { Button, Spinner, confirmDialog } from '@/components/ui';
+import { Button, CopyText, Spinner, confirmDialog } from '@/components/ui';
+import { openCoverageFileOrAlert } from '@/hooks/useOpenFile';
 import { useAnomalyMailViewModel, type AnomalyBatch, type AnomalyGroupRow } from '@/hooks/viewmodels/useAnomalyMailViewModel';
 import AnomalyMailPreviewModal from './AnomalyMailPreviewModal';
 import styles from './AnomalyMailPanel.module.css';
@@ -18,7 +19,7 @@ const AnomalyMailPanel = () => {
     if (!batches.length || vm.sending) return;
     const files = batches.reduce((n, b) => n + b.files.length, 0);
     const again = batches.reduce((n, b) => n + b.resendCount, 0);
-    const lines = batches.map(b => `· ${b.owner} (${b.mail}) — ${b.files.length}건`).join('\n');
+    const lines = batches.map(b => `· ${b.owner} (${b.mail}) — ${b.files.length}건${b.cc.length ? ` · 참조 ${b.cc.join(', ')}` : ''}`).join('\n');
     const ok = await confirmDialog(
       vm.draft
         ? `${batches.length}명 분량(${files}건)을 Outlook 임시보관함에만 저장합니다. 보내지는 않습니다.\n\n${lines}`
@@ -53,6 +54,13 @@ const AnomalyMailPanel = () => {
             <input className={styles.titleInput} type="text" value={g.titleInput} placeholder="님" maxLength={10}
               disabled={vm.sending} aria-label="호칭" onChange={e => vm.setTitle(g.key, e.target.value)} />
           </label>
+          {/* 참조(CC) — 받는 사람처럼 이름만(쉼표로 여러 명). 주소는 서버가 명단·Outlook 주소록에서 찾음. 지난번에 넣은 사람이 기본값 */}
+          <label className={styles.ownerLabel}>
+            <span>참조</span>
+            <input className={styles.ccInput} type="text" list={CONTACTS_LIST_ID} value={g.ccInput}
+              placeholder="참조 이름 (여러 명은 쉼표로)" disabled={vm.sending} aria-label="참조"
+              onChange={e => vm.setCc(g.key, e.target.value)} />
+          </label>
           {g.candidates.length > 0 && (
             <span className={styles.suggest}>
               <span className={styles.muted}>추천</span>
@@ -82,10 +90,12 @@ const AnomalyMailPanel = () => {
       <ul className={styles.files}>
         {g.files.map(f => (
           <li key={f.file}>
-            <label className={styles.file}>
-              <input type="checkbox" checked={f.checked} disabled={vm.sending}
+            {/* <label>이 아니라 div — 파일명 옆 ↗·폴더 버튼을 눌렀을 때 체크박스가 같이 토글되지 않게(label 안의 클릭은 체크박스로 넘어감) */}
+            <div className={styles.file}>
+              <input type="checkbox" checked={f.checked} disabled={vm.sending} aria-label={f.file}
                 onChange={e => vm.toggleFile(f.file, e.target.checked)} />
-              <span className={styles.fileName} title={f.file}>{f.file}</span>
+              {/* 클릭 = 파일명 복사, ↗ = 원본 열기, 폴더 버튼 = 탐색기에서 파일 선택 — 추출 현황과 같은 열기(폴더에서 찾은 경로라 처리이력에 없어도 열림) */}
+              <span className={styles.fileName}><CopyText text={f.file} truncate onOpen={openCoverageFileOrAlert} /></span>
               <span className={styles.code} title="재무 표 프로젝트 코드"><em>재무</em> {f.financeText}</span>
               <span className={styles.code} title="KPI 표 프로젝트 코드"><em>KPI</em> {f.kpiText}</span>
               <span className={styles.tags}>
@@ -93,7 +103,7 @@ const AnomalyMailPanel = () => {
                 {f.acked && <span className={styles.tag} title="담당자가 수정 완료를 표시함 — 다시 추출되면 사라집니다">수정 완료 표시</span>}
                 {f.sent && <span className={`${styles.tag} ${styles.tagSent}`} title={`${f.sent.to}에게 ${f.sent.at}`}>보냄 {shortTime(f.sent.at)}</span>}
               </span>
-            </label>
+            </div>
           </li>
         ))}
       </ul>

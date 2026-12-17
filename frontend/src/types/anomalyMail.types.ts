@@ -21,6 +21,8 @@ export interface AnomalyMailGroup {
   note: string;
   /** 지난번 그 파일로 보낼 때 쓴 호칭(매니저님 등) — 없으면 빈 값(기본 '님') */
   title: string;
+  /** 지난번 그 파일로 보낼 때 참조(CC)로 넣은 사람 이름들 — 없으면 빈 배열 */
+  cc: string[];
   /** 실적현황에서 찾은 담당자 이름 — 명단에 없는 사람도 포함, 추천 버튼으로 보임 */
   candidates: string[];
   files: AnomalyMailFile[];
@@ -50,6 +52,8 @@ export interface AnomalyMailRequest {
   owner: string;
   /** 호칭(직급) — 명단에 직급이 없어 직접 적음. 비우면 '님' */
   title?: string;
+  /** 참조(CC) 이름들 — 받는 사람처럼 이름만(주소는 서버가 명단·Outlook 주소록에서 찾음). 없으면 빈 배열 */
+  cc: string[];
   /** 보낸 사람 이름(메일 첫 줄에 들어감). 필수 — 비어 있으면 서버가 거절 */
   sender: string;
   files: string[];
@@ -62,9 +66,13 @@ export interface AnomalyMailSendBody extends AnomalyMailRequest {
   resend?: boolean;
 }
 
+export interface AnomalyMailCc { name: string; mail: string; source: string }
+
 export interface AnomalyMailPreview {
   ok: boolean;
   to: string;
+  /** 참조로 들어갈 사람과 찾은 주소(중복 주소는 서버가 뺌) */
+  cc: AnomalyMailCc[];
   /** 받는 사람 주소를 어디서 찾았는지 — '명단' 또는 'Outlook 주소록' */
   source: string;
   owner: string;

@@ -22,6 +22,12 @@ vi.mock('@/hooks/useAnomalyMail', () => ({
     send: { mutateAsync: send },
   }),
 }));
+// 파일·폴더 바로가기는 실제 API·확인창 없이 호출 여부만 — 서버 열기 흐름은 useOpenFile.test가 다룸
+const openFile = vi.fn();
+const openFolder = vi.fn();
+vi.mock('@/hooks/useOpenFile', () => ({
+  openCoverageFileOrAlert: Object.assign((f: string) => openFile(f), { openFolder: (f: string) => openFolder(f) }),
+}));
 vi.mock('./AnomalyMailPreviewModal', () => ({ default: () => <div>미리보기 창</div> }));
 
 const file = (name: string, over = {}) => ({
@@ -29,12 +35,12 @@ const file = (name: string, over = {}) => ({
 });
 const make = (): AnomalyMailList => ({
   ok: true, sender: 'admin@example.com', sender_error: null, sender_name: '홍길동', required: ['받는사람', '보낸사람'], errors: [],
-  intro: '{받는사람}님,\n안녕하세요, 기술교육사업기획팀 {보낸사람}입니다.',
+  intro: '{받는사람}, 안녕하세요.\n기술교육사업기획팀 {보낸사람}입니다.',
   contacts: [{ name: '김가나', mail: 'a@example.com' }, { name: '이다라', mail: 'b@example.com' }],
   groups: [
-    { key: 'owner:김가나', owner: { name: '김가나', mail: 'a@example.com' }, note: '실적현황 담당자', title: '', candidates: ['김가나'],
+    { key: 'owner:김가나', owner: { name: '김가나', mail: 'a@example.com' }, note: '실적현황 담당자', title: '', cc: [], candidates: ['김가나'],
       files: [file('A1.pptx'), file('A2.pptx', { sent: { at: '2026-12-16 10:00:00', to: 'a@example.com' } })] },
-    { key: 'file:N.pptx', owner: null, note: '실적현황에서 담당자를 찾지 못했습니다 — 직접 지정해야 합니다', title: '', candidates: [],
+    { key: 'file:N.pptx', owner: null, note: '실적현황에서 담당자를 찾지 못했습니다 — 직접 지정해야 합니다', title: '', cc: [], candidates: [],
       files: [file('N.pptx', { kpi_codes: ['(생성 필요)'], pending: true })] },
   ],
 });
@@ -45,7 +51,7 @@ const card = (n: number) => within(screen.getAllByRole('listitem').filter(li => 
 beforeEach(() => {
   data = make();
   send.mockReset(); send.mockResolvedValue({ ok: true });
-  preview.mockReset(); refresh.mockReset();
+  preview.mockReset(); refresh.mockReset(); openFile.mockReset(); openFolder.mockReset();
   vi.mocked(confirmDialog).mockReset(); vi.mocked(confirmDialog).mockResolvedValue(true);
 });
 
@@ -76,7 +82,7 @@ describe('AnomalyMailPanel — 데이터 이상 안내 메일(2026-12-16)', () =
     render(<AnomalyMailPanel />);
     fireEvent.click(card(0).getByRole('button', { name: '1건 보내기' }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', sender: '홍길동', files: ['A1.pptx'], draft: false, resend: false });
+    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', cc: [], sender: '홍길동', files: ['A1.pptx'], draft: false, resend: false });
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(await screen.findByText(/보냄 1명/)).toBeInTheDocument();
   });
@@ -87,7 +93,7 @@ describe('AnomalyMailPanel — 데이터 이상 안내 메일(2026-12-16)', () =
     fireEvent.click(card(0).getByRole('button', { name: '2건 보내기' }));
     await waitFor(() => expect(send).toHaveBeenCalled());
     expect(vi.mocked(confirmDialog).mock.calls[0][0]).toContain('1건은 같은 내용으로 이미 보낸 적이 있어');
-    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', sender: '홍길동', files: ['A1.pptx', 'A2.pptx'], draft: false, resend: true });
+    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', cc: [], sender: '홍길동', files: ['A1.pptx', 'A2.pptx'], draft: false, resend: true });
   });
 
   it('미확정 담당자를 직접 고르면 보낼 수 있고, 같은 사람이 여러 카드면 한 통으로 합친다', async () => {
@@ -96,7 +102,7 @@ describe('AnomalyMailPanel — 데이터 이상 안내 메일(2026-12-16)', () =
     fireEvent.change(selects[1], { target: { value: '김가나' } });     // N.pptx도 김가나에게
     fireEvent.click(screen.getByRole('button', { name: /체크한 건 모두 보내기 \(1명\)/ }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', sender: '홍길동', files: ['A1.pptx', 'N.pptx'], draft: false, resend: false });
+    expect(send).toHaveBeenCalledWith({ owner: '김가나', title: '', cc: [], sender: '홍길동', files: ['A1.pptx', 'N.pptx'], draft: false, resend: false });
   });
 
   it('서버가 추천한 담당자도 바꿀 수 있다(실적현황 담당자 ≠ 보고서 작성자)', async () => {
@@ -128,17 +134,17 @@ describe('AnomalyMailPanel — 데이터 이상 안내 메일(2026-12-16)', () =
   });
 
   it('미리보기는 지금 체크한 파일로 서버에 요청한다', async () => {
-    preview.mockResolvedValue({ ok: true, to: 'a@example.com', owner: '김가나', subject: 's', html: '<p>x</p>', text: 'x', count: 1 });
+    preview.mockResolvedValue({ ok: true, to: 'a@example.com', cc: [], owner: '김가나', subject: 's', html: '<p>x</p>', text: 'x', count: 1 });
     render(<AnomalyMailPanel />);
     fireEvent.click(screen.getAllByRole('button', { name: '미리보기' })[0]);
     expect(await screen.findByText('미리보기 창')).toBeInTheDocument();
-    expect(preview).toHaveBeenCalledWith({ owner: '김가나', title: '', sender: '홍길동', files: ['A1.pptx'] });
+    expect(preview).toHaveBeenCalledWith({ owner: '김가나', title: '', cc: [], sender: '홍길동', files: ['A1.pptx'] });
   });
 
   it('보낸 사람은 로그인한 관리자 이름이 기본으로 들어 있고, 메일 서두에 반영되어 보인다', () => {
     render(<AnomalyMailPanel />);
     expect(screen.getByRole('textbox', { name: '보낸 사람' })).toHaveValue('홍길동');
-    expect(screen.getByText(/안녕하세요, 기술교육사업기획팀 홍길동입니다/)).toBeInTheDocument();
+    expect(screen.getByText(/\(받는 사람\), 안녕하세요\.\s*기술교육사업기획팀 홍길동입니다/)).toBeInTheDocument();
   });
 
   it('보낸 사람을 비우면 필수값 안내가 뜨고 어느 메일도 보낼·미리볼 수 없다 / 다른 이름(책임님)을 적으면 그 이름으로 간다', async () => {
@@ -208,6 +214,44 @@ describe('AnomalyMailPanel — 데이터 이상 안내 메일(2026-12-16)', () =
     render(<AnomalyMailPanel />);
     fireEvent.change(screen.getAllByRole('combobox', { name: '받는 사람' })[0], { target: { value: '' } });
     expect(card(0).getByRole('button', { name: /건 보내기/ })).toBeDisabled();
+  });
+
+  it('참조(CC)는 이름만 적고(쉼표로 여러 명) 받는 사람 본인·중복은 빼서 보낸다, 지난번 참조가 기본값이다', async () => {
+    data.groups[0].cc = ['이다라'];
+    render(<AnomalyMailPanel />);
+    const cc = card(0).getByRole('combobox', { name: '참조' });
+    expect(cc).toHaveValue('이다라');
+    fireEvent.change(cc, { target: { value: '이다라, 박소민 ,이다라, 김가나' } });   // 중복·받는 사람 본인(김가나)은 뺌
+    fireEvent.click(card(0).getByRole('button', { name: '1건 보내기' }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][0].cc).toEqual(['이다라', '박소민']);
+    expect(vi.mocked(confirmDialog).mock.calls[0][0]).toContain('참조 이다라, 박소민');
+  });
+
+  it('참조는 미리보기 요청에도 들어가고, 같은 사람의 카드를 한 통으로 합치면 참조도 합집합이 된다', async () => {
+    data.groups[1].owner = { name: '김가나', mail: 'a@example.com' };
+    data.groups[0].cc = ['이다라'];
+    preview.mockResolvedValue({ ok: true, to: 'a@example.com', cc: [], owner: '김가나', subject: 's', html: '', text: '', count: 1 });
+    render(<AnomalyMailPanel />);
+    fireEvent.change(card(1).getByRole('combobox', { name: '참조' }), { target: { value: '박소민' } });
+    fireEvent.click(card(0).getByRole('button', { name: '미리보기' }));
+    await waitFor(() => expect(preview).toHaveBeenCalled());
+    expect(preview.mock.calls[0][0].cc).toEqual(['이다라']);
+    fireEvent.click(screen.getByRole('button', { name: /체크한 건 모두 보내기 \(1명\)/ }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0][0].cc).toEqual(['이다라', '박소민']);
+  });
+
+  it('파일명 옆에 파일·폴더 바로가기 버튼이 있고, 눌러도 체크박스는 토글되지 않는다', () => {
+    render(<AnomalyMailPanel />);
+    const row = screen.getByRole('checkbox', { name: /A1\.pptx/ }).closest('div')!;
+    expect(within(row).getByRole('button', { name: '파일 바로가기' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: '폴더 바로가기' })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: '폴더 바로가기' }));
+    fireEvent.click(within(row).getByRole('button', { name: '파일 바로가기' }));
+    expect(openFolder).toHaveBeenCalledWith('A1.pptx');
+    expect(openFile).toHaveBeenCalledWith('A1.pptx');
+    expect(screen.getByRole('checkbox', { name: /A1\.pptx/ })).toBeChecked();
   });
 
   it('보낼 이상이 없으면 안내 문구만 보인다', () => {

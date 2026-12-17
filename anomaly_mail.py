@@ -7,7 +7,8 @@
 - 담당자 = 지난번에 그 파일로 메일을 보낸 사람 > 실적현황 엑셀 `manager`(파일의 재무·KPI 정식 코드로 찾아 1명으로 모일 때만).
   실적현황 담당자는 프로젝트 담당이라 보고서 작성자와 다를 수 있어 **추천일 뿐** — 화면에서 누구든 바꿀 수 있고, 없거나 여러 명이거나
   명단에 없으면 미확정이라 관리자가 직접 지정해야 보낼 수 있음.
-- 수신 주소 = 명단 엑셀(`data/사용자 목록/…`)의 이름→EMAIL. **요청에 주소를 받지 않고 이름만 받아** 명단 안에서만 해석(임의 주소 불가).
+- 수신 주소 = 명단 엑셀(`data/사용자 목록/…`)의 이름→EMAIL, 없으면 Outlook 주소록. **요청에 주소를 받지 않고 이름만 받음**(임의 주소 불가).
+  참조(CC)도 같은 규칙 — 받는 사람과 같은 메일 한 통에 CC로 붙고(`cc` 이름 목록, 최대 10명), 지난번 참조가 파일의 다음 기본값.
 - 발송 직전에 서버가 이상을 다시 계산 — 이미 고쳐졌거나 대상이 아닌 파일은 거절. 보낸 기록은 data/anomaly_mail_sent.json
   (`{파일명: {sig, to, at, by}}`, sig = 그 파일의 이상 내용 서명 — 같은 내용으로 이미 보냈으면 '보냄', 내용이 바뀌면 다시 보낼 수 있음).
 - 발송은 secret_mail과 같은 Outlook COM(`secret_mail.send_mail`) — 서버 PC Outlook 기본 계정이 보내는 사람.
@@ -58,13 +59,14 @@ def load_sent() -> dict:
         return {}
 
 
-def mark_sent(items: list, to: str, by: str, owner: str = "", title: str = "") -> str:
-    """보낸 파일마다 {sig, to, owner, title, at, by} 기록(원자적 저장) — owner(받는 사람 이름)·title(호칭)은 다음에 그 파일의 기본값으로 씀"""
+def mark_sent(items: list, to: str, by: str, owner: str = "", title: str = "", cc: "list | None" = None) -> str:
+    """보낸 파일마다 {sig, to, owner, title, cc, at, by} 기록(원자적 저장) — owner(받는 사람 이름)·title(호칭)·cc(참조 이름들)는 다음에 그 파일의 기본값으로 씀"""
     at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with _sent_lock:
         sent = load_sent()
         for it in items:
-            sent[it["file"]] = {"sig": it["sig"], "to": to, "owner": owner, "title": title, "at": at, "by": by}
+            sent[it["file"]] = {"sig": it["sig"], "to": to, "owner": owner, "title": title, "cc": list(cc or []),
+                                "at": at, "by": by}
         os.makedirs(os.path.dirname(SENT_PATH), exist_ok=True)
         tmp = SENT_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -204,6 +206,31 @@ def clean_title(value) -> str:
     return v
 
 
+MAX_CC = 10
+_CC_SPLIT_RE = re.compile(r"[,;，、\n]")
+
+
+def clean_cc(value, owner: str = "") -> list:
+    """참조(CC) 이름들 — 문자열(쉼표·세미콜론·줄바꿈 구분) 또는 목록. 받는 사람과 같은 규칙으로 이름만 받음(주소 모양은 거절).
+    중복·받는 사람 본인은 조용히 뺌, 비어 있으면 []. 최대 MAX_CC명"""
+    if isinstance(value, str):
+        parts = _CC_SPLIT_RE.split(value)
+    elif isinstance(value, (list, tuple)):
+        parts = [p for v in value for p in _CC_SPLIT_RE.split(str(v or ""))]
+    else:
+        parts = []
+    names: list = []
+    for p in parts:
+        if not p.strip():
+            continue
+        n = clean_person(p, "참조")
+        if n != owner and n not in names:
+            names.append(n)
+    if len(names) > MAX_CC:
+        raise MailFieldError(f"참조는 {MAX_CC}명까지 지정할 수 있습니다")
+    return names
+
+
 def address_name(name: str, title: str) -> str:
     """메일 첫 줄에 들어갈 받는 사람 표기 — 호칭이 있으면 '박소민 매니저님', 없으면 '박소민님'"""
     return f"{name} {title}" if title else f"{name}님"
@@ -242,10 +269,11 @@ def lookup_outlook(name: str) -> str:
 # required에 적은 자리는 값이 비면 메일을 못 만듦(보내기·미리보기 모두 거절). 문구를 바꾸려면 이 상수만 고침(자리 이름은 그대로)
 CODE_MISMATCH_TEXT = {
     "subject": "[확인 요청] 보고서 재무·KPI 프로젝트 코드 불일치",
-    "intro": ("{받는사람},\n"
-              f"안녕하세요, {SENDER_TEAM} {{보낸사람}}입니다.\n"
+    # 첫 줄은 '받는 사람, 안녕하세요.'가 한 줄로 이어져야 함(호칭 뒤에서 줄바꿈하면 안 됨 — 2026-12-17 지적), 소개는 그다음 줄
+    "intro": ("{받는사람}, 안녕하세요.\n"
+              f"{SENDER_TEAM} {{보낸사람}}입니다.\n"
               "\n"
-              "아래 보고서들의 재무 표와 KPI 표의 프로젝트 코드가 서로 다르게 입력되어 확인 부탁드립니다."),
+              "아래 보고서의 재무 표와 KPI 표의 프로젝트 코드가 서로 다르게 입력되어 확인 부탁드립니다."),
     "outro": "감사합니다.",
     "required": ("받는사람", "보낸사람"),
 }
@@ -279,9 +307,11 @@ def render_code_mismatch(items: list, values: dict) -> "tuple[str, str, str]":
         for para in fill(t["intro"], values, req, escape=True).split("\n\n"))
     th = "border:1px solid #bbb;background:#f2f2f2;padding:4px 8px;text-align:center;font-weight:bold"   # 머리글은 전부 가운데 정렬(2026-12-16 요청)
     td = "border:1px solid #bbb;padding:4px 8px;vertical-align:top"
-    head = "".join(f'<th style="{th}">{h}</th>' for h in ("No", "파일명", "재무 코드", "KPI 코드"))
+    td_path = td + ";word-break:break-all"   # 긴 NAS 경로는 칸 안에서 줄바꿈
+    head = "".join(f'<th style="{th}">{h}</th>' for h in ("No", "파일명", "파일 경로", "재무 코드", "KPI 코드"))
     body_rows = "".join(
         f'<tr><td style="{td}">{n}</td><td style="{td}">{html.escape(it["file"])}</td>'
+        f'<td style="{td_path}">{html.escape(it.get("path") or "-")}</td>'
         f'<td style="{td}">{html.escape(_codes_text(it["finance_codes"]))}</td>'
         f'<td style="{td}">{html.escape(_codes_text(it["kpi_codes"]))}</td></tr>'
         for n, it in enumerate(items, 1))
@@ -291,7 +321,8 @@ def render_code_mismatch(items: list, values: dict) -> "tuple[str, str, str]":
         f'<p>{html.escape(t["outro"])}</p></div>')
     lines = [intro_text, ""]
     for n, it in enumerate(items, 1):
-        lines += [f"{n}. {it['file']}", f"   재무 코드: {_codes_text(it['finance_codes'])}",
+        lines += [f"{n}. {it['file']}", f"   파일 경로: {it.get('path') or '-'}",
+                  f"   재무 코드: {_codes_text(it['finance_codes'])}",
                   f"   KPI 코드: {_codes_text(it['kpi_codes'])}"]
     lines += ["", t["outro"]]
     return subject, html_body, "\n".join(lines)
@@ -337,7 +368,9 @@ def build_groups() -> dict:
                 "pending": it["pending"], "acked": it["acked"],
                 "sent": {"at": s["at"], "to": s["to"]} if s and s.get("sig") == it["sig"] else None}
         key = f"owner:{owner['name']}" if owner else f"file:{it['file']}"
+        prev_cc = prev_rec.get("cc")
         g = groups.setdefault(key, {"key": key, "owner": owner, "note": note, "title": prev_rec.get("title") or "",
+                                    "cc": [str(n) for n in prev_cc] if isinstance(prev_cc, list) else [],
                                     "candidates": list(names), "files": []})
         g["files"].append(item)
     ordered = sorted(groups.values(), key=lambda g: (g["owner"] is None, (g["owner"] or {}).get("name", ""),
@@ -346,13 +379,34 @@ def build_groups() -> dict:
             "errors": [e for e in (owner_error, roster_error) if e]}
 
 
-def _prepare(owner: str, files: list, sender: "str | None" = None, title: str = "") -> "tuple[dict | None, tuple | None]":
-    """보낼 메일 만들기 — (결과, 오류). 결과 = {to, items, subject, html, text}. 항상 지금 데이터로 다시 계산.
-    받는 사람 주소: 명단에 있으면 명단의 메일, 없으면 Outlook 주소록에서 이름으로 찾음(2026-12-17 — 명단 밖 담당자에게도 보내야 함)"""
+def source_path(filename: str) -> str:
+    """파일명 → 원본 보고서의 전체 경로(NAS) — 추출 현황이 원본 폴더를 훑어 찾은 경로(첫 호출은 폴더를 훑어 몇 초 걸릴 수 있음).
+    폴더에 못 가거나 못 찾으면 '' — 메일엔 '-'로 나가고 보내기는 막지 않음(경로는 안내용)"""
+    try:
+        import extract_coverage
+        return extract_coverage.find_path(filename) or ""
+    except Exception as e:  # noqa: BLE001
+        logger.warning("데이터 이상 안내 메일 — 원본 경로를 못 찾음 (%s): %s", filename, e)
+        return ""
+
+
+def _resolve_address(name: str, contacts: dict) -> "tuple[str, str]":
+    """이름 → (메일 주소, 출처). 명단에 있으면 명단의 메일, 없으면 Outlook 주소록에서 이름으로 찾음(못 찾으면 MailFieldError)"""
+    if name in contacts:
+        return contacts[name], "명단"
+    return lookup_outlook(name), "Outlook 주소록"
+
+
+def _prepare(owner: str, files: list, sender: "str | None" = None, title: str = "",
+             cc=None) -> "tuple[dict | None, tuple | None]":
+    """보낼 메일 만들기 — (결과, 오류). 결과 = {to, cc, items, subject, html, text}. 항상 지금 데이터로 다시 계산.
+    받는 사람·참조 주소: 명단에 있으면 명단의 메일, 없으면 Outlook 주소록에서 이름으로 찾음(2026-12-17 — 명단 밖 담당자에게도 보내야 함).
+    참조(cc)도 이름만 받음 — 주소를 직접 받지 않는 규칙은 받는 사람과 같음"""
     files = [str(f) for f in dict.fromkeys(files or []) if str(f).strip()]
     try:
         owner = clean_person(owner, "받는 사람")
         title = clean_title(title)
+        cc_names = clean_cc(cc, owner)
         # 요청에 보낸 사람이 있으면(비어 있어도) 그 값만 씀 — 화면에서 비운 걸 서버가 로그인 이름으로 대신 채워 보내지 않게. 키 자체가 없을 때만 로그인한 관리자 이름
         sender = clean_person(_sender_name() if sender is None else sender, "보낸 사람")
     except MailFieldError as e:
@@ -363,23 +417,26 @@ def _prepare(owner: str, files: list, sender: "str | None" = None, title: str = 
     gone = [f for f in files if f not in current]
     if gone:
         return None, ("이미 고쳐졌거나 메일 대상이 아닌 파일이 있습니다(목록을 새로고침하세요): " + ", ".join(gone), 409)
-    items = [current[f] for f in files]
+    items = [{**current[f], "path": source_path(f)} for f in files]
     contacts, ambiguous, _roster_err = load_contacts()   # 명단을 못 읽어도 Outlook 주소록으로 계속
-    source = "명단"
-    if owner in contacts:
-        to = contacts[owner]
-    else:
-        try:
-            to = lookup_outlook(owner)
-        except MailFieldError as e:
-            return None, (str(e), 400)
-        source = "Outlook 주소록"
+    try:
+        to, source = _resolve_address(owner, contacts)
+        cc_list: list = []
+        seen = {to.lower()}
+        for n in cc_names:
+            mail, src = _resolve_address(n, contacts)
+            if mail.lower() in seen:   # 받는 사람·다른 참조와 같은 주소(동명 별칭 등)는 한 번만
+                continue
+            seen.add(mail.lower())
+            cc_list.append({"name": n, "mail": mail, "source": src})
+    except MailFieldError as e:
+        return None, (str(e), 400)
     try:
         subject, html_body, text = TEMPLATES["code_mismatch"](
             items, {"받는사람": address_name(owner, title), "보낸사람": sender})
     except MailFieldError as e:
         return None, (str(e), 400)
-    return {"to": to, "source": source, "owner": owner, "title": title, "sender": sender, "items": items,
+    return {"to": to, "source": source, "cc": cc_list, "owner": owner, "title": title, "sender": sender, "items": items,
             "subject": subject, "html": html_body, "text": text}, None
 
 
@@ -406,20 +463,20 @@ def api_list():
 @admin_required
 def api_preview():
     body = request.get_json(silent=True) or {}
-    made, err = _prepare(body.get("owner"), body.get("files"), body.get("sender"), body.get("title"))
+    made, err = _prepare(body.get("owner"), body.get("files"), body.get("sender"), body.get("title"), body.get("cc"))
     if err:
         return jsonify({"ok": False, "error": err[0]}), err[1]
-    return jsonify({"ok": True, "to": made["to"], "owner": made["owner"], "title": made["title"], "source": made["source"], "sender": made["sender"], "subject": made["subject"],
+    return jsonify({"ok": True, "to": made["to"], "cc": made["cc"], "owner": made["owner"], "title": made["title"], "source": made["source"], "sender": made["sender"], "subject": made["subject"],
                     "html": made["html"], "text": made["text"], "count": len(made["items"])})
 
 
 @anomaly_mail_bp.route("/api/anomaly-mail/send", methods=["POST"])
 @admin_required
 def api_send():
-    """{owner: 받는 사람 이름, sender: 보낸 사람 이름, files: [파일명], draft?: bool, resend?: bool} — 한 사람에게 한 통. 받는 사람·보낸 사람은 필수(비면 400).
+    """{owner: 받는 사람 이름, cc?: [참조 이름], sender: 보낸 사람 이름, files: [파일명], draft?: bool, resend?: bool} — 한 사람에게 한 통(참조는 같은 메일에 CC). 받는 사람·보낸 사람은 필수(비면 400).
     같은 이상 내용으로 이미 보낸 파일이 있으면 resend가 true일 때만(두 번 눌러 중복 발송 방지). draft면 임시보관함에만 저장하고 기록 안 함"""
     body = request.get_json(silent=True) or {}
-    made, err = _prepare(body.get("owner"), body.get("files"), body.get("sender"), body.get("title"))
+    made, err = _prepare(body.get("owner"), body.get("files"), body.get("sender"), body.get("title"), body.get("cc"))
     if err:
         return jsonify({"ok": False, "error": err[0]}), err[1]
     draft = bool(body.get("draft"))
@@ -435,8 +492,8 @@ def api_send():
         import pythoncom
         pythoncom.CoInitialize()
         try:
-            SM.send_mail(SM.outlook_app(), to=made["to"], subject=made["subject"], body=made["text"],
-                         html_body=made["html"], draft=draft)
+            SM.send_mail(SM.outlook_app(), to=made["to"], cc="; ".join(c["mail"] for c in made["cc"]),
+                         subject=made["subject"], body=made["text"], html_body=made["html"], draft=draft)
         finally:
             pythoncom.CoUninitialize()
     except Exception as e:  # noqa: BLE001
@@ -447,7 +504,9 @@ def api_send():
     who = current_admin() or {}
     at = None
     if not draft:
-        at = mark_sent(made["items"], made["to"], who.get("name") or who.get("emp_no") or "", made["owner"], made["title"])
-    logger.info("[데이터 이상 안내 메일] %s → %s (%d건)%s", who.get("emp_no", ""), made["owner"],
+        at = mark_sent(made["items"], made["to"], who.get("name") or who.get("emp_no") or "", made["owner"], made["title"],
+                       [c["name"] for c in made["cc"]])
+    logger.info("[데이터 이상 안내 메일] %s → %s (참조 %d명, %d건)%s", who.get("emp_no", ""), made["owner"], len(made["cc"]),
                 len(made["items"]), " [임시보관함]" if draft else "")
-    return jsonify({"ok": True, "draft": draft, "sent_at": at, "to": made["to"], "count": len(made["items"])})
+    return jsonify({"ok": True, "draft": draft, "sent_at": at, "to": made["to"], "cc": [c["mail"] for c in made["cc"]],
+                    "count": len(made["items"])})

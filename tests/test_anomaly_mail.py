@@ -15,6 +15,7 @@ OWNER_A, MAIL_A = "김가나", "a@example.com"
 OWNER_B, MAIL_B = "이다라", "b@example.com"
 CODE1, CODE2, CODE3 = "E111111111111", "E222222222222", "E333333333333"
 OUTSIDE, MAIL_OUT = "박소민", "park@example.com"   # 명단에 없는 담당자
+PATH_ROOT = "\\\\NAS\\보고서\\"   # \\NAS\보고서\
 
 
 def _item(file, fin, kpi, pending=False, acked=False, sig="s1"):
@@ -60,6 +61,7 @@ def env(monkeypatch, tmp_path, client):
     fake_com = types.SimpleNamespace(CoInitialize=lambda: None, CoUninitialize=lambda: None)
     monkeypatch.setitem(sys.modules, "pythoncom", fake_com)
     monkeypatch.setattr(AM, "_sender_name", lambda: "홍길동")
+    monkeypatch.setattr(AM, "source_path", lambda f: PATH_ROOT + f)   # 원본 NAS 경로 — 실제 폴더를 훑지 않게 가짜
 
     # 명단 밖 사람은 Outlook 주소록에서 이름으로 찾음 — 가짜 주소록(OUTSIDE 이름만 있음)
     def fake_lookup(name):
@@ -169,12 +171,16 @@ def test_render_lists_every_file_and_escapes_html():
     subject, html_body, text = AM.render_code_mismatch(items, {"받는사람": "김가나 매니저님", "보낸사람": "홍길동"})
     assert "코드" in subject
     assert "기술교육사업기획팀 홍길동입니다" in html_body and "기술교육사업기획팀 홍길동입니다" in text
-    assert text.startswith("김가나 매니저님,\n안녕하세요") and "<p>김가나 매니저님,<br>" in html_body   # 받는 사람 자리가 이름+호칭으로 채워짐
+    # 받는 사람 자리가 이름+호칭으로 채워지고, 호칭과 '안녕하세요'는 같은 줄(줄바꿈으로 갈라지면 안 됨) — 소개는 그다음 줄
+    assert text.startswith("김가나 매니저님, 안녕하세요.\n기술교육사업기획팀 홍길동입니다.\n\n아래 보고서의")
+    assert "<p>김가나 매니저님, 안녕하세요.<br>기술교육사업기획팀 홍길동입니다.</p>" in html_body
+    assert "님,\n안녕하세요" not in text and "님,<br>안녕하세요" not in html_body
     assert "<b>x</b>" not in html_body and "&lt;b&gt;x&lt;/b&gt;&amp;.pptx" in html_body
     assert f"{CODE1}, {CODE2}" in html_body and "(생성 필요)" in html_body
     assert text.count("재무 코드:") == 2 and "재무 코드: -" in text   # 코드가 없으면 하이픈
     ths = re.findall(r"<th style=\"([^\"]*)\"", html_body)
-    assert len(ths) == 4 and all("text-align:center" in t for t in ths)   # 표 머리글은 전부 가운데 정렬
+    assert len(ths) == 5 and all("text-align:center" in t for t in ths)   # 표 머리글은 전부 가운데 정렬
+    assert "파일 경로" in html_body and text.count("파일 경로: -") == 2    # 경로를 모르면 하이픈
 
 
 # ── 필수값: 받는 사람·보낸 사람 ───────────────────────────────
@@ -231,7 +237,7 @@ def test_recipient_outside_the_roster_is_found_in_the_outlook_address_book(env):
     body = {"owner": OUTSIDE, "title": "매니저님", "files": ["A.pptx"]}
     p = env.client.post("/api/anomaly-mail/preview", json=body).get_json()
     assert p["to"] == MAIL_OUT and p["source"] == "Outlook 주소록" and p["title"] == "매니저님"
-    assert "박소민 매니저님," in p["text"] and "<p>박소민 매니저님,<br>" in p["html"]
+    assert p["text"].startswith("박소민 매니저님, 안녕하세요.\n") and "<p>박소민 매니저님, 안녕하세요.<br>" in p["html"]
     assert env.client.post("/api/anomaly-mail/send", json=body).get_json()["ok"]
     assert env.outlook.log[0][1].To == MAIL_OUT
     rec = AM.load_sent()["A.pptx"]
@@ -241,7 +247,7 @@ def test_recipient_outside_the_roster_is_found_in_the_outlook_address_book(env):
 def test_roster_member_uses_the_roster_address_and_default_title_is_nim(env):
     p = env.client.post("/api/anomaly-mail/preview", json={"owner": OWNER_A, "files": ["A.pptx"]}).get_json()
     assert p["to"] == MAIL_A and p["source"] == "명단"
-    assert p["text"].startswith("김가나님,\n")                              # 호칭을 안 적으면 '님'
+    assert p["text"].startswith("김가나님, 안녕하세요.\n")                   # 호칭을 안 적으면 '님'
 
 
 @pytest.mark.parametrize("bad", ["매니저님\n숨은줄", "<b>", "가" * 11, "12"])
@@ -271,6 +277,93 @@ def test_lookup_outlook_resolves_one_person_or_refuses(monkeypatch):
     assert AM.lookup_outlook("외부") == "ext@example.com"                   # 외부 연락처는 Address가 곧 주소
     with pytest.raises(AM.MailFieldError, match="한 명으로 찾지 못"):
         AM.lookup_outlook("여럿")                                           # 없거나 동명이인 — 아무에게나 보내지 않음
+
+
+# ── 참조(CC) ────────────────────────────────────────────────
+def test_cc_names_are_split_cleaned_and_deduped():
+    assert AM.clean_cc(None) == [] and AM.clean_cc("") == [] and AM.clean_cc([]) == []
+    assert AM.clean_cc("이다라, 박소민;이다라\n 김가나 ", owner="김가나") == ["이다라", "박소민"]   # 중복·받는 사람 본인 제외
+    assert AM.clean_cc(["이다라", "박소민, 최가온"]) == ["이다라", "박소민", "최가온"]
+
+
+@pytest.mark.parametrize("bad", ["x@evil.com", "이다라<b>", "12345"])
+def test_cc_must_be_names_not_addresses(bad):
+    with pytest.raises(AM.MailFieldError):
+        AM.clean_cc(bad)
+
+
+def test_cc_has_a_limit():
+    with pytest.raises(AM.MailFieldError, match="참조는"):
+        AM.clean_cc([f"사람{chr(0xAC00 + i)}" for i in range(AM.MAX_CC + 1)])
+
+
+def test_cc_is_put_on_the_same_mail_and_resolved_from_roster_or_outlook(env):
+    body = {"owner": OWNER_A, "cc": [OWNER_B, OUTSIDE], "files": ["A.pptx"]}
+    p = env.client.post("/api/anomaly-mail/preview", json=body).get_json()
+    assert p["cc"] == [{"name": OWNER_B, "mail": MAIL_B, "source": "명단"},
+                       {"name": OUTSIDE, "mail": MAIL_OUT, "source": "Outlook 주소록"}]
+    assert env.client.post("/api/anomaly-mail/send", json=body).get_json()["cc"] == [MAIL_B, MAIL_OUT]
+    m = env.outlook.log[0][1]
+    assert m.To == MAIL_A and m.CC == f"{MAIL_B}; {MAIL_OUT}"
+    assert AM.load_sent()["A.pptx"]["cc"] == [OWNER_B, OUTSIDE]
+
+
+def test_no_cc_leaves_the_field_empty(env):
+    env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "files": ["A.pptx"]})
+    assert env.outlook.log[0][1].CC == "" and AM.load_sent()["A.pptx"]["cc"] == []
+
+
+def test_cc_with_the_same_address_as_the_recipient_or_another_cc_is_dropped_once(env):
+    env.contacts["김가나(별칭)"] = MAIL_A
+    r = env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "cc": ["김가나(별칭)", OWNER_B], "files": ["A.pptx"]})
+    assert r.status_code == 400        # 이름 형식(괄호)은 거절 — 주소 중복 제거는 아래 경우로
+    env.contacts["김가나별칭"] = MAIL_A
+    r = env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "cc": ["김가나별칭", OWNER_B, "이다라"], "files": ["A.pptx"]})
+    assert r.get_json()["cc"] == [MAIL_B]                                  # 받는 사람과 같은 주소·같은 사람 두 번은 한 번만
+
+
+def test_cc_never_accepts_a_raw_address_or_unfindable_name(env):
+    for cc in (["x@evil.com"], ["없는사람"]):
+        r = env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "cc": cc, "files": ["A.pptx"]})
+        assert r.status_code == 400 and env.outlook.log == []
+
+
+def test_previous_cc_is_remembered_as_the_default(env):
+    env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "cc": [OWNER_B], "files": ["A.pptx"], "resend": True})
+    assert env.client.get("/api/anomaly-mail").get_json()["groups"][0]["cc"] == [OWNER_B]
+
+
+# ── 파일 경로 ──────────────────────────────────────────────
+def test_render_shows_the_source_path_in_the_table_and_plain_text():
+    path = PATH_ROOT + "<폴더>\\A.pptx"
+    items = [{**_item("A.pptx", [CODE1], [CODE2]), "path": path}]
+    _s, html_body, text = AM.render_code_mismatch(items, {"받는사람": "김가나님", "보낸사람": "홍길동"})
+    assert "파일 경로" in html_body and PATH_ROOT + "&lt;폴더&gt;\\A.pptx" in html_body   # HTML에선 이스케이프됨
+    assert f"   파일 경로: {path}" in text
+
+
+def test_preview_and_send_include_the_source_path(env):
+    p = env.client.post("/api/anomaly-mail/preview", json={"owner": OWNER_A, "files": ["A.pptx"]}).get_json()
+    assert PATH_ROOT + "A.pptx" in p["html"] and PATH_ROOT + "A.pptx" in p["text"]
+    env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "files": ["A.pptx"]})
+    assert PATH_ROOT + "A.pptx" in env.outlook.log[0][1].HTMLBody
+
+
+def test_unknown_source_path_does_not_block_sending(env, monkeypatch):
+    monkeypatch.setattr(AM, "source_path", lambda f: "")
+    p = env.client.post("/api/anomaly-mail/preview", json={"owner": OWNER_A, "files": ["A.pptx"]}).get_json()
+    assert "파일 경로: -" in p["text"]                                  # 경로를 모르면 하이픈으로 나가고 보내기는 막지 않음
+    r = env.client.post("/api/anomaly-mail/send", json={"owner": OWNER_A, "files": ["A.pptx"]})
+    assert r.get_json()["ok"] and len(env.outlook.log) == 1
+
+
+def test_source_path_falls_back_to_blank_when_the_folder_is_unreachable(monkeypatch):
+    import extract_coverage
+
+    def boom(name):
+        raise OSError("NAS 접근 불가")
+    monkeypatch.setattr(extract_coverage, "find_path", boom)
+    assert AM.source_path("A.pptx") == ""
 
 
 # ── API: 목록·미리보기·발송 ───────────────────────────────────

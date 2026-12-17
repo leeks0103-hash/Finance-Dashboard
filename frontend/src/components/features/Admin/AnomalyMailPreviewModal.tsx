@@ -19,6 +19,12 @@ const AnomalyMailPreviewModal = ({ preview, sender, onClose }: Props) => (
       <dl className={styles.head}>
         <dt>보낸 사람</dt><dd>{preview.sender} <span className={styles.none}>({sender ?? 'Outlook 기본 계정'})</span></dd>
         <dt>받는 사람</dt><dd>{preview.owner}{preview.title ? ` ${preview.title}` : '님'} &lt;{preview.to}&gt; <span className={styles.none}>({preview.source}에서 찾은 주소)</span></dd>
+        {(preview.cc?.length ?? 0) > 0 && (
+          <>
+            <dt>참조</dt>
+            <dd>{(preview.cc ?? []).map(c => <span key={c.mail}>{c.name} &lt;{c.mail}&gt; <span className={styles.none}>({c.source})</span>{' '}</span>)}</dd>
+          </>
+        )}
         <dt>제목</dt><dd className={styles.subject}>{preview.subject}</dd>
         <dt>파일</dt><dd>{preview.count}건</dd>
       </dl>
