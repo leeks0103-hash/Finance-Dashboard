@@ -29,6 +29,7 @@
   --danger-bg:    rgba(230,51,18,0.10);
   --warn:         #A36B4F;   /* Hyundai Gold PMS 876C */
   --warn-bg:      rgba(163,107,79,0.12);
+  --orange:       #C75B0F;   /* 주황 — 추출 '아직 안 읽음'(2026-12-17 사용자 지정, 9색 밖) — 흰 글씨 대비 4.5:1 이상으로 어둡게 */
   --info:         #007A99;   /* Active Blue 파생 — 어둡게 (흰바탕 텍스트 대비) */
   /* 채움 버튼(Button danger/success) 배경 — 흰 글씨 대비 4.5:1 이상. --danger/--info는 다크에서
      글자용으로 밝혀 둔 색이라 흰 글씨가 안 보였음(대비 2.8 / 1.8) → 버튼은 라이트·다크 같은 진한 색 */
@@ -94,6 +95,7 @@
   --danger-bg:    rgba(230,51,18,0.22);
   --warn:         #C79471;   /* Gold tint */
   --warn-bg:      rgba(163,107,79,0.24);
+  --orange:       #F2A15C;   /* 주황 — 다크 바탕용으로 밝게 */
   --info:         #6FD0E6;   /* Active Blue tint — --brand보다 밝게 구분 */
   /* 채움 버튼(Button danger/success) 배경 — 흰 글씨 대비 4.5:1 이상. --danger/--info는 다크에서
      글자용으로 밝혀 둔 색이라 흰 글씨가 안 보였음(대비 2.8 / 1.8) → 버튼은 라이트·다크 같은 진한 색 */

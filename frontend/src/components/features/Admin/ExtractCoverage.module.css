@@ -115,7 +115,7 @@
 .seg_extracted { background: var(--brand-mid); }
 .seg_merged    { background: var(--sky-blue, #AACAE6); }
 .seg_no_table  { background: var(--text-muted); opacity: 0.45; }
-.seg_pending   { background: var(--warn); }
+.seg_pending   { background: var(--orange); }   /* 아직 안 읽음 = 주황(2026-12-17) */
 .seg_failed    { background: var(--danger); }
 .seg_modified  { background: var(--warn); }   /* 막대엔 안 그리고 범례 점만 */
 
@@ -195,7 +195,7 @@
   color: var(--text-sub);
 }
 .pill_failed  { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-.pill_pending { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.pill_pending { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
 .pill_modified { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
 /* 숨김·시스템 속성 파일 — 문제는 아니라 경고색이 아닌 브랜드색 */
 .pill_hidden { background: color-mix(in srgb, var(--brand-mid) 12%, transparent); color: var(--brand); }

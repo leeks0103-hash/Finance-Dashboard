@@ -76,4 +76,18 @@ describe('ExtractFilePicker 처음 골라져 온 파일을 맨 위로', () => {
       expect(cls('마.pptx')).not.toMatch(/itemIssue|itemWarn/);
     } finally { mismatchRows = []; healthData = undefined; }
   });
+
+  it('코드 미발급(pending) 건도 빨간 행 — 상단 "!"는 관리자에게 보여 주는데 이 목록만 빠져 4건 중 3개였음(2026-12-17)', () => {
+    healthData = {
+      rows: [{ file: '가.pptx', pending: false }, { file: '나.pptx', pending: true }, { file: '다.pptx', pending: false }, { file: '라.pptx', pending: false }],
+      conflicts: [], finished_anomalies: [], acks: {},
+    };
+    try {
+      const { container } = render(<ExtractFilePicker selected={[]} onChange={() => {}} targets={['finance']} />);
+      const labels = [...container.querySelectorAll('label')] as HTMLElement[];
+      expect(labels.filter(l => l.className.includes('itemIssue'))).toHaveLength(4);
+      const pending = labels.find(l => l.textContent?.includes('나.pptx'))!;
+      expect(pending.getAttribute('title')).toContain('코드 미발급');
+    } finally { healthData = undefined; }
+  });
 });

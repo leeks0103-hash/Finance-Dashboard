@@ -48,7 +48,8 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
   // 열린 뒤에 직접 체크하는 파일은 자리를 안 옮김 — 클릭할 때마다 목록이 뛰지 않게 처음 값만 기억
   const [pinned] = useState(() => new Set(selected));
 
-  // 데이터 이상("!")에 걸린 파일 → 이유. '생성 예정'류(pending)는 배지에 안 뜨므로 제외
+  // 데이터 이상("!")에 걸린 파일 → 이유. '생성 예정'류(pending, 코드 미발급)도 포함 — 이 목록은 관리자 전용이고 상단 "!"도 관리자에겐 그 건을 보여 주는데
+  // 여기서만 빠져 "!"는 4건인데 빨간 행은 3개였음(2026-12-17). 일반 사용자 응답엔 처음부터 없음
   const { issuesByFile, hardIssueFiles } = useMemo(() => {
     const m = new Map<string, string[]>();
     const hard = new Set<string>();   // 재무 불일치 말고 다른 데이터 이상이 있는 파일 — 이런 파일은 노랑이 아니라 빨강
@@ -59,9 +60,9 @@ const ExtractFilePicker = ({ selected, onChange, targets, disabled }: Props) => 
       if (!list.includes(why)) list.push(why);
       m.set(f, list);
     };
-    for (const r of health?.rows ?? []) if (!r.pending) add(r.file, 'KPI ↔ 재무 코드 불일치');
+    for (const r of health?.rows ?? []) add(r.file, r.pending ? 'KPI ↔ 재무 코드 불일치 (코드 미발급 — 참고)' : 'KPI ↔ 재무 코드 불일치');
     for (const c of health?.conflicts ?? []) {
-      if (!c.pending) for (const f of c.files) add(f, `코드 충돌(${c.source} ${c.code})`);
+      for (const f of c.files) add(f, `코드 충돌(${c.source} ${c.code})${c.pending ? ' — 코드 미발급 참고' : ''}`);
     }
     for (const a of health?.finished_anomalies ?? []) add(a.filename, '완료 보고에 매출·직접원가 외 값');
     // 재무 불일치 — PPT 값이 틀렸을 수도, 실적 엑셀이 틀렸을 수도 있어 "수정 필요"가 아니라 "확인 필요"로 표기

@@ -65,7 +65,7 @@
   color: var(--text-sub);
 }
 .pill_failed  { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-.pill_pending { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.pill_pending { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }   /* 아직 안 읽음 = 주황(2026-12-17) */
 .empty {
   padding: 10px;
   font-size: 0.72rem;
