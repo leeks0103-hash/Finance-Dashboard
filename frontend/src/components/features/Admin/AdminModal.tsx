@@ -11,7 +11,6 @@ import SecretMailPanel from './SecretMailPanel';
 import AnomalyMailPanel from './AnomalyMailPanel';
 import ManhourPeoplePanel from './ManhourPeoplePanel';
 import AdminGraphicSection from './AdminGraphicSection';
-import { useIsOwner } from '@/hooks/useIsOwner';
 // 파트별 인원은 관리자 기능에서 뺌(2026-10-29 요청) — 실적 탭 "파트별 인원" 카드 오른쪽 끝의 [인원 입력]에서만(AdminQuickActions). 관리자만 고칠 수 있는 건 그대로
 // import PartHeadcountPanel from './PartHeadcountPanel';
 import styles from './AdminModal.module.css';
@@ -23,7 +22,7 @@ type TabId = AdminTabId;
 const TABS: { id: TabId; label: string; desc: string }[] = [
   { id: 'data', label: '데이터',        desc: '실적 파일 · PPT 추출 · 재무 불일치 · 맨아워 명단' },
   { id: 'view', label: '화면·접근',     desc: '공개 범위 · 로그인 요구 · 차트 색상' },
-  // 그래픽 탭(2026-12-16 요청) — 소유자(useIsOwner)에게만 보임. 실적 탭 차트 보기 방식(진도율 원가율·원가분석·파트별 진행 현황)
+  // 그래픽 탭(2026-12-16 요청) — 처음엔 소유자(useIsOwner) 한 명에게만 보였다가 2026-12-17 관리자 모두에게. 실적 탭 차트 보기 방식(진도율 원가율·원가분석·파트별 진행 현황)
   { id: 'graphic', label: '그래픽', desc: '실적 탭 차트 보기 방식' },
   // 알림 탭(2026-11-05 요청) — 화면·접근과 시크릿 키 메일 사이. 상단 바 종의 [알림 설정]이 이 탭으로 엶(현황은 여기 없고 설정만, 2026-11-06)
   { id: 'alert', label: '알림', desc: '추출 확인 시각 · 빈도' },
@@ -66,9 +65,7 @@ const Step = ({ no, title, desc, children }: StepProps) => (
  */
 const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; initialTab?: AdminTabId }) => {
   const extractJob = useExtractJob();
-  const isOwner = useIsOwner();
-  const tabs = TABS.filter(t => t.id !== 'graphic' || isOwner);   // 그래픽 탭은 소유자만
-  const [tab, setTab] = useState<TabId>(initialTab === 'graphic' && !isOwner ? 'data' : initialTab);
+  const [tab, setTab] = useState<TabId>(initialTab);
 
   return (
     <ModalShell onClose={onClose} className={styles.panel}>
@@ -86,7 +83,7 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
 
           <div className={styles.main}>
             <nav className={styles.rail} aria-label="관리자 기능 구분">
-              {tabs.map(t => (
+              {TABS.map(t => (
                 <Button key={t.id} unstyled
                   className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
                   aria-current={tab === t.id ? 'true' : undefined}
@@ -134,7 +131,7 @@ const AdminModal = ({ onClose, initialTab = 'data' }: { onClose: () => void; ini
                 </>
               )}
 
-              {tab === 'graphic' && isOwner && (
+              {tab === 'graphic' && (
                 <Step title="그래픽" desc="실적 탭 차트 보기 방식 — 진도율 원가율(막대 위 수치/꺾은선) · 원가분석(막대/덤벨) · 파트별 매출 실적 진행 현황(막대/장미), 이 브라우저에만 저장">
                   <AdminGraphicSection />
                 </Step>

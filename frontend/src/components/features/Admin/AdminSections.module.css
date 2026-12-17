@@ -128,6 +128,36 @@
 .hintStack > * { grid-area: 1 / 1; }
 .hintHidden { visibility: hidden; }
 
+/* 그래픽 탭 — 방식별 화면 설명 목록(선택된 방식은 왼쪽 띠로 강조) */
+.optList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.optItem {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.optItemActive {
+  border-left-color: var(--brand);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.optName { font-weight: 700; color: var(--text-sub); }
+.optItemActive .optName { color: var(--brand); }
+.optDesc { min-width: 0; }
+
 /* 실행/중지 — 나란히 있을 땐 반반 */
 .actions {
   display: flex;

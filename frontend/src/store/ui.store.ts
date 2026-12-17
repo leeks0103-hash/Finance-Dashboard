@@ -43,7 +43,7 @@ interface UiStore {
   costView: 'bars' | 'dumbbell';
   setCostView: (v: 'bars' | 'dumbbell') => void;
 
-  /** 진도율(월별 실적 추이) 원가율 표시 — 막대 위 수치('floating') / 꺾은선('line')(2026-12-15). 소유자(useIsOwner)만 토글이 보이고 꺾은선도 소유자에게만 적용. 이 브라우저에 기억 */
+  /** 진도율(월별 실적 추이) 원가율 표시 — 막대 위 수치('floating') / 꺾은선('line')(2026-12-15). 관리자(2026-12-17까지는 소유자 한 명)만 토글이 보이고 꺾은선도 관리자에게만 적용. 이 브라우저에 기억 */
   costRateView: 'floating' | 'line';
   setCostRateView: (v: 'floating' | 'line') => void;
 

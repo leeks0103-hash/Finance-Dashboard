@@ -122,7 +122,8 @@
 | GET | `/api/data-health` | 데이터 이상 배지(KPI↔재무 코드 충돌·완료 보고 이상 등). `rows`·`finished_anomalies` 항목의 `missing: true`(2026-12-09) = 그 파일이 원본 폴더에 이미 없음(삭제·이름 변경)이라 옛 행 때문에 걸린 것 — 관리자가 추출 현황에서 "삭제된 파일 정리". 폴더를 못 읽으면 항상 false |
 | POST | `/api/data-health/ack` | `{file, done}` "수정 완료" 표시(로그인한 누구나) |
 | POST | `/api/data-health/exception` | **관리자** `{files, done}` 데이터 이상 예외 처리/해제 — 예외 처리한 파일의 이상은 `/api/data-health`의 `rows`·`conflicts`·`finished_anomalies`·`count`에서 빠지고 관리자 응답 `excepted`에만 남음. 이상의 내용이 바뀌면 자동 해제. 지금 이상이 없는 파일은 400 |
-| POST | `/api/extract-requests/check` · `/api/extract-requests` | 업데이트(재추출) 요청 확인 / 남기기(로그인한 누구나) |
+| POST | `/api/extract-requests/check` · `/api/extract-requests` | 업데이트(재추출) 요청 확인 / 남기기(로그인한 누구나). 남기기는 저장 직후 **알림 메일**(`request_mail.py`, 2026-12-17)을 별도 스레드로 보냄 — 꺼져 있거나 실패해도 응답은 그대로 `{ok:true, request}` |
+| GET / PUT | `/api/settings/request-mail` | **관리자** 업데이트 요청 알림 메일(2026-12-17) — 응답 `{ok, enabled, last:{at,ok,message,file}\|null}`(`last` = 마지막 발송 시도, 실패 사유 포함·받는 주소는 안 남김). PUT `{enabled: bool}`(그 밖은 400). 기본 켜짐. 메일은 서버 PC Outlook 기본 계정 본인에게만, 같은 파일은 10분에 한 번 |
 | GET | `/api/extract-requests` | **관리자** 남은 요청 목록 |
 | POST | `/api/extract-requests/dismiss` | **관리자** 요청 지우기 |
 

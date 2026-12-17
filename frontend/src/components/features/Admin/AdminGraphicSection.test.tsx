@@ -40,6 +40,27 @@ describe('AdminGraphicSection — 실적 탭 차트 보기 방식 고르기', ()
     expect(useUiStore.getState().achieveView).toBe('bars');
   });
 
+  it('방식별 화면 설명은 선택과 상관없이 둘 다 보이고, 지금 고른 방식만 강조(aria-current)된다', () => {
+    render(<AdminGraphicSection />);
+    const list = within(screen.getByRole('list', { name: '원가분석(파트별 추정 매출/원가) 방식별 화면' }));
+    const items = list.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain('매출 막대와');           // 막대 설명
+    expect(items[1].textContent).toContain('사이 굵은 선이 이익');    // 덤벨 설명
+    expect(items[0].getAttribute('aria-current')).toBe('true');
+    expect(items[1].getAttribute('aria-current')).toBeNull();
+    fireEvent.click(group('원가분석 보기 방식').getByRole('button', { name: '덤벨' }));
+    expect(items[0].getAttribute('aria-current')).toBeNull();
+    expect(items[1].getAttribute('aria-current')).toBe('true');
+  });
+
+  it('카드마다 적용 위치(어느 카드인지)를 밝힌다', () => {
+    render(<AdminGraphicSection />);
+    expect(screen.getByText('경영실적 탭 > 진도율(월별 실적 추이) 카드')).toBeInTheDocument();
+    expect(screen.getByText('경영실적 탭 > 원가분석 카드')).toBeInTheDocument();
+    expect(screen.getByText('경영실적 탭 > 파트별 매출 실적 진행 현황 카드')).toBeInTheDocument();
+  });
+
   it('세 설정은 서로 독립 — 하나를 바꿔도 다른 둘은 그대로', () => {
     render(<AdminGraphicSection />);
     fireEvent.click(group('원가분석 보기 방식').getByRole('button', { name: '덤벨' }));

@@ -6,6 +6,19 @@ import finance
 from app import app as flask_app
 
 
+def _refuse_real_mail(msg):
+    raise RuntimeError("테스트에서는 실제 메일을 보내지 않음")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_request_mail(tmp_path, monkeypatch):
+    """업데이트 요청 알림 메일(request_mail)이 어떤 테스트에서도 진짜 Outlook을 열거나 data/ 설정 파일을 건드리지 않게(2026-12-17)"""
+    import request_mail
+    monkeypatch.setattr(request_mail, "_PATH", tmp_path / "request_mail.json")
+    monkeypatch.setattr(request_mail, "_deliver", _refuse_real_mail)
+    request_mail._recent.clear()
+
+
 @pytest.fixture
 def client(monkeypatch):
     # 데이터 API는 로그인해야 열림(2026-10-13) — 테스트는 로그인된 것으로

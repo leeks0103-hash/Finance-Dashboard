@@ -99,6 +99,12 @@ def api_request():
         reqs[file] = entry
         _write(reqs)
     logger.info("[업데이트 요청] %s — %s", file, entry["by"])
+    # 관리자에게 알림 메일(2026-12-17) — 저장은 끝났고 메일은 별도 스레드에서 best-effort(꺼져 있거나 실패해도 요청엔 영향 없음)
+    try:
+        from request_mail import notify_async
+        notify_async(file, entry["by"], entry["at"])
+    except Exception:
+        logger.exception("업데이트 요청 알림 메일 시작 실패 — 요청은 저장됨")
     return jsonify({"ok": True, "request": entry})
 
 

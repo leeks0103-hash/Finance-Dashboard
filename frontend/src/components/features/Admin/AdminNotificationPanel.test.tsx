@@ -12,6 +12,8 @@ vi.mock('@/hooks/viewmodels/useAdminNotificationViewModel', () => ({
     settings, slots, loadFailed, isLoading: false, saving: false, saveError, update,
   }),
 }));
+// 업데이트 요청 메일 카드(서버 조회를 씀)는 따로 테스트(RequestMailCard.test.tsx) — 여기선 확인 일정만 본다
+vi.mock('./RequestMailCard', () => ({ default: () => <div data-testid="request-mail-card" /> }));
 import AdminNotificationPanel from './AdminNotificationPanel';
 
 const base: NotificationSettings = {
@@ -27,6 +29,11 @@ describe('AdminNotificationPanel', () => {
     slots = ['08:00'];
     loadFailed = false;
     saveError = null;
+  });
+
+  it('확인 일정 아래에 업데이트 요청 메일 카드가 함께 나온다(2026-12-17)', () => {
+    render(<AdminNotificationPanel />);
+    expect(screen.getByTestId('request-mail-card')).toBeTruthy();
   });
 
   it('설정만 보여 준다 — 지금 알림 건수·마지막/다음 확인·[추출 현황 보기]는 이 탭에 없음(2026-11-06 요청)', () => {

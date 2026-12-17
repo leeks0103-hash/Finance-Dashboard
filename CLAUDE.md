@@ -205,7 +205,9 @@ return <KpiCard value={vm.revenue} />;
 - 코드(.py) 바꾸면 **Flask 재시작** 필요(`python dashboard_manager.py --start`). `/api/*/reload`는 엑셀만 다시 읽음
 - `data/`의 xlsx·json(학습 맵·상태·공개 범위·업데이트 메모)은 git 제외. 비밀번호·`.env`는 절대 커밋 금지
 - **맨아워 탭은 관리자만(2026-12-11)**: 탭 버튼·`/manhour` 주소(첫 화면으로 되돌림)는 관리자에게만 그려지고, **서버도 `manhour_bp` 전체·`/api/settings/manhour-people`·`/api/ai/manhour`·`/api/download/manhour`를 관리자가 아니면 403**(`manhour._admin_only`). 관리자 계정이 둘이라 둘 다 봄
-- **소유자 한정 보기(2026-12-07)**: 실적 탭 원가분석 막대/덤벨·진행 현황 막대/장미 토글은 `hooks/useIsOwner.ts` — 로그인한 관리자 중 사번이 `frontend/.env.local`의 `VITE_OWNER_EMP_NO`(git 제외 `*.local`, 사번은 커밋하지 말 것)와 같은 한 명만 보임. 없으면 아무도 안 보임, **Vite를 다시 시작해야 반영**. 화면 노출 구분일 뿐 서버 권한이 아님
+- **관리자 > 그래픽 탭(2026-12-16, 2026-12-17부터 관리자 모두)**: 실적 탭 원가율 막대 위 수치/꺾은선·원가분석 막대/덤벨·진행 현황 막대/장미의 보기 방식은 **로그인한 관리자(`adminAuthed`) 누구나** 이 탭에서 고르고(탭 안에 방식별 화면 설명·적용 위치가 있음), 일반 회원은 저장값과 상관없이 늘 기본(막대). 선택은 그 브라우저(localStorage)에만 저장 — 서버 권한이 아닌 화면 구분
+  (예전엔 `hooks/useIsOwner.ts` — 관리자 중 `frontend/.env.local`의 `VITE_OWNER_EMP_NO` 사번 한 명 — 한정이었음. 훅은 "나만 보는 시험 기능"용으로 남겨 뒀고 지금 쓰는 곳은 없음)
+- **업데이트 요청 알림 메일(2026-12-17)** — `request_mail.py`: 사용자가 '업데이트 요청'을 남기면 서버가 **서버 PC Outlook 기본 계정 본인에게** 메일 한 통(별도 스레드, 요청 저장은 먼저·메일 실패는 요청에 영향 없음). **기본 켜짐**, 관리자 기능 > 알림 탭에서 끔(`data/request_mail.json`, PC마다 따로). 받는 주소는 요청으로 못 정함, 같은 파일은 10분에 한 번만, 마지막 발송 결과(실패 사유)를 화면에 보임. 테스트는 `tests/conftest.py` 안전장치로 진짜 Outlook을 못 엶
 - 로그인: `utils/authMode.ts LOGIN_REQUIRED` + `app.py before_request`(지금 켜져 있음 — 끌 땐 둘 다). 계정 `.env ADMIN_ACCOUNTS`(관리자: 본인·책임님 2명, 손대지 말 것)·`USER_ACCOUNTS`(`scripts/fill_user_accounts.py`로 채움)
 
 ## 파일 구조

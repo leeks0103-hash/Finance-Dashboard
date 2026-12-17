@@ -6,6 +6,7 @@ import {
   daysPreset, scheduleText,
 } from '@/utils/notificationSchedule';
 import type { DaysPreset } from '@/utils/notificationSchedule';
+import RequestMailCard from './RequestMailCard';
 import sections from './AdminSections.module.css';
 import styles from './AdminNotificationPanel.module.css';
 
@@ -198,6 +199,9 @@ const AdminNotificationPanel = () => {
             : '서버가 이 일정에 맞춰 추출 현황(아직 안 읽음·열기 실패·원본 수정됨)을 확인합니다. 확인할 파일이 있으면 알림 팝업이 뜨고 종에 빨간 점이 켜지며, 종을 열어 확인하면 꺼집니다(0건이면 아무것도 안 뜸). 서버가 예정 시각에 꺼져 있었다면 켜질 때 한 번 확인합니다.'}
         </span>
       </section>
+
+      {/* 업데이트 요청이 오면 메일로 알림(2026-12-17) — 추출 현황 확인 일정과는 별개 */}
+      <RequestMailCard />
     </div>
   );
 };
