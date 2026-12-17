@@ -111,6 +111,10 @@ const SourceCard = ({ src, target, onRetryFailed, onCleanup, retryDisabled, pick
   const modifiedItems = src.items.filter(it => it.modified);
   const modifiedFiles = modifiedItems.map(it => it.file);
   const allModifiedPicked = modifiedFiles.length > 0 && modifiedFiles.every(f => picked?.has(f));
+  // 체크박스가 달린 목록(실패·미처리 + 원본 수정됨) 전체 — 카드(재무/KPI)마다 한 번에 담기/빼기(2026-12-17 요청, 하나씩 체크하기 번거로움)
+  const openItems = [...OPEN_GROUPS.flatMap(by), ...modifiedItems];
+  const openFiles = [...new Set(openItems.map(it => it.file))];
+  const allOpenPicked = openFiles.length > 0 && openFiles.every(f => picked?.has(f));
   // 지워졌거나 이름이 바뀐 파일의 옛 행(orphans)도 확인 필요 — "!" 코드 불일치로 계속 보이는 원인이라(2026-12-09)
   const needCheck = c.failed + c.pending + modifiedItems.length + src.orphans.length;
   // 숨김·시스템 속성 파일 — 문제는 아니라 확인 필요 건수엔 안 넣고 따로 안내
@@ -123,7 +127,15 @@ const SourceCard = ({ src, target, onRetryFailed, onCleanup, retryDisabled, pick
         <span className={`${styles.stateBadge} ${allOk ? styles.stateOk : styles.stateWarn}`}>
           {allOk ? '이상 없음' : `확인 필요 ${needCheck}건`}
         </span>
-        {/* 원본 수정된 파일을 한 번에 담기/빼기 — 하나씩 체크하지 않아도 됨 */}
+        {/* 아래 체크박스 목록(실패·미처리·원본 수정됨)을 통째로 담기/빼기 — 이 카드(재무/KPI)의 파일만 */}
+        {onPick && openFiles.length > 0 && (
+          <Button variant="ghost" size="sm" className={styles.retryBtn} disabled={retryDisabled}
+            onClick={() => onPick(openFiles, target, !allOpenPicked)}
+            title={`아래 목록의 ${src.label} 파일 ${openFiles.length}개를 위 'PPT 데이터 추출'의 선택 방식에 한꺼번에 담거나 뺍니다`}>
+            {allOpenPicked ? `전체 ${openFiles.length}개 선택 해제` : `전체 ${openFiles.length}개 선택`}
+          </Button>
+        )}
+        {/* 원본 수정된 파일만 한 번에 담기/빼기 */}
         {onPick && modifiedFiles.length > 0 && (
           <Button variant="ghost" size="sm" className={styles.retryBtn} disabled={retryDisabled}
             onClick={() => onPick(modifiedFiles, target, !allModifiedPicked)}
@@ -177,8 +189,8 @@ const SourceCard = ({ src, target, onRetryFailed, onCleanup, retryDisabled, pick
       )}
 
       {/* 펼쳐 두는 목록 = 실패·미처리 + 추출 뒤 수정된 파일(수정된 건 아래 접힌 목록엔 안 넣어 겹치지 않게) */}
-      {(OPEN_GROUPS.some(s => by(s).length > 0) || modifiedItems.length > 0) && (
-        <ItemList items={[...OPEN_GROUPS.flatMap(by), ...modifiedItems]}
+      {openItems.length > 0 && (
+        <ItemList items={openItems}
           target={target} picked={picked} onPick={onPick} disabled={retryDisabled} />
       )}
       {FOLDED_GROUPS.map(s => {

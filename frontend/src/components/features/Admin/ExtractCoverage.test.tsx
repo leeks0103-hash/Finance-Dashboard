@@ -67,6 +67,26 @@ describe('ExtractCoverage — 목록에서 선택 추출에 담기', () => {
     expect(onPick).toHaveBeenCalledWith(['A_제안.pptx', 'B_착수.pptx'], 'finance', true);
   });
 
+  it('"전체 N개 선택"은 재무·KPI 카드마다 그 카드 목록(실패·미처리·원본 수정됨) 전체를 자기 대상으로 담는다', () => {
+    const { onPick } = renderCoverage();
+    fireEvent.click(screen.getByRole('button', { name: '전체 3개 선택' }));   // 재무: 실패 1 + 수정됨 2
+    expect(onPick).toHaveBeenLastCalledWith(['C_완료.pptx', 'A_제안.pptx', 'B_착수.pptx'], 'finance', true);
+    fireEvent.click(screen.getByRole('button', { name: '전체 1개 선택' }));   // KPI: 수정됨 1
+    expect(onPick).toHaveBeenLastCalledWith(['A_제안.pptx'], 'kpi', true);
+  });
+
+  it('카드의 목록이 전부 담겨 있으면 버튼이 "전체 해제"로 바뀌어 한꺼번에 뺀다', () => {
+    const { onPick } = renderCoverage({ selectedFiles: ['C_완료.pptx', 'A_제안.pptx', 'B_착수.pptx'] });
+    fireEvent.click(screen.getByRole('button', { name: '전체 3개 선택 해제' }));
+    expect(onPick).toHaveBeenCalledWith(['C_완료.pptx', 'A_제안.pptx', 'B_착수.pptx'], 'finance', false);
+    expect(screen.getByRole('button', { name: '전체 1개 선택 해제' })).toBeInTheDocument();   // KPI 목록(A)도 이미 담겨 있음
+  });
+
+  it('추출 중(retryDisabled)이면 전체 선택도 잠긴다', () => {
+    renderCoverage({ retryDisabled: true });
+    expect(screen.getByRole('button', { name: '전체 3개 선택' })).toBeDisabled();
+  });
+
   it('담긴 파일이 있으면 아래 바에서 개수를 보여 주고 바로 다시 추출·해제할 수 있다', () => {
     const onRunSelected = vi.fn();
     const onClearSelected = vi.fn();
